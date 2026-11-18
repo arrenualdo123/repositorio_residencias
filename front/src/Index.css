@@ -17,10 +17,15 @@
     --palette-c-40: rgba(84, 201, 143, 0.4);
     --palette-c-20: rgba(84, 201, 143, 0.2);
     --palette-d: #ff4d63;
-    --palette-d-80: rgba(255, 77, 99, 0.8);
+    --palette-d-80: #e63950;
     --palette-d-60: rgba(255, 77, 99, 0.6);
     --palette-d-40: rgba(255, 77, 99, 0.4);
     --palette-d-20: rgba(255, 77, 99, 0.2);
+    --brand-red-100: #ff4d63;
+    --brand-red-80: #e63950;
+    --brand-red-hover: #e63950;
+    --brand-navy: #1e1b4b;
+    --brand-gold: #ffae31;
     --palette-e: #ffae31;
     --palette-e-80: rgba(255, 174, 49, 0.8);
     --palette-e-60: rgba(255, 174, 49, 0.6);

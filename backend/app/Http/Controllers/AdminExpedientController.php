@@ -164,7 +164,7 @@ class AdminExpedientController extends Controller
             'type'        => 'Residencia',
             'author'      => $expedient->user->name,
             'career'      => config('residence.careers.'.$expedient->career_code, $expedient->career_code),
-            'institution' => 'TecNM Campus La Huerta',
+            'institution' => 'TSJ La Huerta',
             'year'        => $fields['year'],
             'description' => $fields['description'] ?? '',
             'file_path'   => $filePath,

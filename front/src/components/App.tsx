@@ -194,35 +194,73 @@ function Header({
   onLogout: () => void;
 }) {
   return (
-    <header className="bg-[var(--brand-red-100)] text-white shadow-md">
-      <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-6">
-        <button
-          type="button"
-          onClick={() => onNavigateToCatalog()}
-          className="flex items-center gap-2 text-lg font-bold"
-        >
-          <Database className="h-5 w-5 text-white" />
-          <span>Repositorio</span>
-          <span className="font-normal opacity-90">Institucional TSJ La Huerta</span>
-        </button>
-
-        <nav className="hidden gap-6 text-sm font-medium md:flex">
-          <button type="button" onClick={() => onNavigateToCatalog()} className="hover:underline">
-            Buscar
-          </button>
-          <button type="button" onClick={() => onNavigateToCatalog()} className="hover:underline">
-            Residencias
-          </button>
-        </nav>
-
-        <button
-          onClick={isAuthenticated ? onLogout : onOpenLogin}
-          className="rounded bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-red-100)] shadow-sm hover:bg-red-50"
-        >
-          {isAuthenticated ? 'Cerrar Sesión' : 'Identificarse'}
-        </button>
+    <>
+      {/* Cintillo Institucional Superior */}
+      <div className="bg-[#1e1b4b] border-b border-[#ffae31]/40 text-white py-1.5 px-6 text-[11px] font-semibold tracking-wider">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-[#ffae31] tracking-widest">TSJ LA HUERTA</span>
+            <span className="text-white/40">|</span>
+            <span className="text-white/90">TECNOLÓGICO SUPERIOR DE JALISCO · UNIDAD ACADÉMICA LA HUERTA</span>
+          </div>
+          <div className="hidden md:flex items-center gap-3 text-[10px] text-white/75 font-mono">
+            <span>REPOSITORIO BIBLIOGRÁFICO INSTITUCIONAL</span>
+          </div>
+        </div>
       </div>
-    </header>
+
+      {/* Cabecera Principal con Rojo Sólido D (PANTONE 1785 C) */}
+      <header className="bg-[#ff4d63] text-white shadow-md border-b-2 border-[#1e1b4b]/20">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6">
+          <button
+            type="button"
+            onClick={() => onNavigateToCatalog()}
+            className="flex items-center gap-3 text-left transition-opacity hover:opacity-95"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15 border border-white/25 shadow-xs">
+              <Database className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-lg font-black tracking-tight text-white uppercase">REPOSITORIO INSTITUCIONAL</span>
+                <span className="rounded bg-black/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                  TSJ LA HUERTA
+                </span>
+              </div>
+              <p className="text-[11px] font-medium text-white/95">
+                Acervo Digital de Informes de Residencia Profesional
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-6">
+            <nav className="hidden gap-5 text-sm font-semibold md:flex">
+              <button
+                type="button"
+                onClick={() => onNavigateToCatalog()}
+                className="rounded px-2.5 py-1 text-white/90 hover:bg-white/15 hover:text-white transition-colors"
+              >
+                Buscar
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateToCatalog()}
+                className="rounded px-2.5 py-1 text-white/90 hover:bg-white/15 hover:text-white transition-colors"
+              >
+                Residencias
+              </button>
+            </nav>
+
+            <button
+              onClick={isAuthenticated ? onLogout : onOpenLogin}
+              className="rounded-lg bg-white px-4 py-2 text-xs font-bold text-[#ff4d63] shadow-md hover:bg-slate-100 transition-all uppercase tracking-wide"
+            >
+              {isAuthenticated ? 'Cerrar Sesión' : 'Identificarse'}
+            </button>
+          </div>
+        </div>
+      </header>
+    </>
   );
 }
 
@@ -236,7 +274,7 @@ function DublinCoreModal({
 }) {
   const [copied, setCopied] = useState(false);
 
-  const apaCitation = `${result.author || 'Autor no especificado'} (${result.year || 's.f.'}). ${result.title} [Informe de Residencia Profesional, TecNM Campus La Huerta]. Repositorio Institucional Digital.`;
+  const apaCitation = `${result.author || 'Autor no especificado'} (${result.year || 's.f.'}). ${result.title} [Informe de Residencia Profesional, TSJ La Huerta]. Repositorio Institucional Digital.`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(apaCitation);
@@ -251,7 +289,7 @@ function DublinCoreModal({
     { label: 'dc:type (Tipo de recurso)', value: 'info:eu-repo/semantics/bachelorThesis / Residencia Profesional' },
     { label: 'dc:format (Formato)', value: 'application/pdf' },
     { label: 'dc:identifier (Identificador / Folio)', value: result.identifier },
-    { label: 'dc:publisher (Institución editora)', value: 'Tecnológico Nacional de México / Instituto Tecnológico Superior de Jalisco, Unidad Académica La Huerta' },
+    { label: 'dc:publisher (Institución editora)', value: 'TSJ La Huerta (Tecnológico Superior de Jalisco, Unidad Académica La Huerta)' },
     { label: 'dc:subject (Materia / Carrera)', value: result.career || 'Residencia Profesional' },
     { label: 'dc:description (Resumen)', value: result.description || 'Sin resumen disponible.' },
     { label: 'dc:rights (Derechos / Acceso)', value: 'Acceso Abierto (Open Access) - Licencia Creative Commons Atribución-NoComercial 4.0 Internacional' },
@@ -433,7 +471,7 @@ function PublicView({
           Buscar en el Repositorio Institucional
         </h1>
         <p className="mb-4 text-xs text-slate-500">
-          Consulta y descarga en acceso abierto los informes técnicos de residencia aprobados del TecNM Campus La Huerta.
+          Consulta y descarga en acceso abierto los informes técnicos de residencia aprobados de TSJ La Huerta.
         </p>
 
         <form onSubmit={(e) => searchRepository(1, e)} className="mb-5 flex gap-2">
@@ -1905,7 +1943,7 @@ function AdminView() {
 
           <label className="text-xs font-semibold">
             Institución / Empresa
-            <input name="institution" maxLength={180} defaultValue="TecNM Campus La Huerta" className="mt-1 block w-full rounded border border-[var(--palette-f-60)] px-3 py-2 text-sm" />
+            <input name="institution" maxLength={180} defaultValue="TSJ La Huerta" className="mt-1 block w-full rounded border border-[var(--palette-f-60)] px-3 py-2 text-sm" />
           </label>
 
           <label className="text-xs font-semibold">
@@ -1986,6 +2024,43 @@ function Summary({
   );
 }
 
+function Footer() {
+  return (
+    <footer className="mt-16 border-t border-slate-200 bg-white">
+      <div className="bg-[#1e1b4b] text-white py-10 px-6">
+        <div className="mx-auto max-w-[1280px] grid gap-8 sm:grid-cols-2 md:grid-cols-3">
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="h-6 w-1.5 bg-[#ff4d63] rounded-sm"></div>
+              <h3 className="font-bold text-sm tracking-wide text-white uppercase">TSJ LA HUERTA</h3>
+            </div>
+            <p className="text-xs text-white/80 leading-relaxed">
+              Tecnológico Superior de Jalisco — Unidad Académica La Huerta. Plataforma oficial de resguardo, preservación y consulta de la memoria académica y técnica de residencias profesionales.
+            </p>
+          </div>
+          <div>
+            <h4 className="font-semibold text-xs text-[#ffae31] uppercase tracking-wider mb-3">Ubicación Institucional</h4>
+            <p className="text-xs text-white/80 leading-relaxed">
+              Av. Rafael Palomera No. 161, La Huerta, Jalisco.<br />
+              C.P. 48850 · México<br />
+              Departamento de Sistemas y Biblioteca Institucional
+            </p>
+          </div>
+          <div>
+            <h4 className="font-semibold text-xs text-[#ffae31] uppercase tracking-wider mb-3">Estándares y Acceso Abierto</h4>
+            <p className="text-xs text-white/80 leading-relaxed">
+              Esquema de Metadatos Dublin Core (DCMI) y preservación digital. Publicaciones bajo política de Acceso Abierto (Vía Verde).
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="border-t border-slate-800 bg-[#151336] py-3.5 px-6 text-center text-[11px] text-white/70">
+        © {new Date().getFullYear()} TSJ La Huerta — Todos los derechos reservados. Repositorio Bibliográfico Institucional.
+      </div>
+    </footer>
+  );
+}
+
 export default function App() {
   const [view, setView] = useState('public');
   const [isLoginOpen, setIsLoginOpen] = useState(false);
@@ -2038,7 +2113,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--palette-f-20)] text-[var(--palette-a)]">
+    <div className="flex min-h-screen flex-col bg-[var(--palette-f-20)] text-[var(--palette-a)]">
       <Header
         isAuthenticated={Boolean(accountRole)}
         onNavigateToCatalog={navigateToCatalog}
@@ -2046,15 +2121,19 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {(view === 'public' || view === 'reader' || view === 'catalog') && (
-        <PublicView
-          key={catalogRevision}
-          onOpenLogin={() => setIsLoginOpen(true)}
-          isAuthenticated={Boolean(accountRole)}
-        />
-      )}
-      {view === 'student' && <StudentView />}
-      {view === 'admin' && <AdminView />}
+      <div className="flex-1">
+        {(view === 'public' || view === 'reader' || view === 'catalog') && (
+          <PublicView
+            key={catalogRevision}
+            onOpenLogin={() => setIsLoginOpen(true)}
+            isAuthenticated={Boolean(accountRole)}
+          />
+        )}
+        {view === 'student' && <StudentView />}
+        {view === 'admin' && <AdminView />}
+      </div>
+
+      <Footer />
 
       {isLoginOpen && (
         <AuthModal
