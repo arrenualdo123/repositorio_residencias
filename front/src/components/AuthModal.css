@@ -110,7 +110,7 @@
 .auth-wrap {
   position: relative;
   width: min(820px, 100%);
-  height: 500px;
+  height: 520px;
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -556,9 +556,17 @@
 }
 
 @media (max-width: 720px) {
+  .auth-page-container {
+    padding: 12px;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
   .auth-wrap {
     height: auto;
-    min-height: 560px;
+    min-height: unset;
+    max-height: unset;
+    overflow: visible;
   }
 
   .overlay-container,
@@ -566,7 +574,8 @@
     position: relative;
     width: 100%;
     height: auto;
-    padding: 36px 28px;
+    padding: 32px 24px;
+    overflow: visible;
   }
 
   .overlay-container {
@@ -579,10 +588,20 @@
     transform: none;
     opacity: 1;
     left: 0;
+    overflow: visible;
   }
 
   .auth-wrap.active #loginPanel,
   .auth-wrap:not(.active) #loginPanel {
     display: none;
   }
+}
+
+/* Fix: en pantallas medianas el register panel puede quedar cortado */
+#registerPanel {
+  overflow-y: auto;
+}
+
+.auth-wrap {
+  overflow-y: auto;
 }

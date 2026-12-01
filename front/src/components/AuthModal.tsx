@@ -247,7 +247,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 Crear cuenta
               </button>
             </div>
-            <div className="altlink">¿Olvidaste tu contraseña? <a href="#recuperar">Recuperar</a></div>
+
           </form>
         </div>
 
