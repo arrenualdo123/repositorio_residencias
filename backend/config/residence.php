@@ -50,8 +50,16 @@ return [
             'title' => '8 — Asesoría 2 (anexo V)',
             'extensions' => ['pdf'],
         ],
+        'advisory-3' => [
+            'title' => '9 — Asesoría 3 (anexo V)',
+            'extensions' => ['pdf'],
+        ],
+        'advisory-4' => [
+            'title' => '10 — Asesoría 4 (anexo V)',
+            'extensions' => ['pdf'],
+        ],
         'advisor-evaluation' => [
-            'title' => '9 — Evaluación de los asesores del informe técnico (anexo XXX)',
+            'title' => '11 — Evaluación de los asesores del informe técnico (anexo XXX)',
             'extensions' => ['pdf'],
         ],
     ],

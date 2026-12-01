@@ -97,7 +97,7 @@ class RepositoryAndDocumentsTest extends TestCase
             ->assertJsonPath('expedient.career_code', 'ISC')
             ->assertJsonPath('expedient.period', 'Ago-Dic '.now()->year)
             ->assertJsonPath('expedient.completed', 0)
-            ->assertJsonPath('expedient.total', 11);
+            ->assertJsonPath('expedient.total', 13);
     }
 
     public function test_institutional_registration_requires_a_valid_career_and_stores_it_on_the_profile(): void

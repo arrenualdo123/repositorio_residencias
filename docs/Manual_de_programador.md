@@ -42,7 +42,7 @@ repositorio_residencias/
 │   ├── bootstrap/app.php             # Registro de rutas (web, api, console) y middlewares
 │   ├── config/
 │   │   ├── filesystems.php           # Configuración del disco 'local' -> storage/app/private
-│   │   └── residence.php             # Catálogo oficial de carreras, periodos y 11 requisitos
+│   │   └── residence.php             # Catálogo oficial de carreras, periodos y 13 requisitos
 │   ├── database/
 │   │   ├── factories/UserFactory.php # Factoría de usuarios para pruebas
 │   │   ├── migrations/               # 16 migraciones incrementales del esquema
@@ -164,7 +164,7 @@ Centraliza tres catálogos consumidos por backend y frontend:
   - `LA`: Licenciatura en Administración
   - `LCP`: Licenciatura en Contador Público
 - **Periodos (`periods`):** `Ene-Jul`, `Ago-Dic`.
-- **Requisitos del expediente (`requirements`):** 11 códigos obligatorios (`technical-report-docx`, `technical-report-pdf`, `report-cover`, `presentation-letter`, `acceptance-letter`, `release-letter`, `follow-up-1`, `follow-up-2`, `advisory-1`, `advisory-2`, `advisor-evaluation`), especificando título y extensión permitida (`.docx` o `.pdf`).
+- **Requisitos del expediente (`requirements`):** 13 códigos obligatorios (`technical-report-docx`, `technical-report-pdf`, `report-cover`, `presentation-letter`, `acceptance-letter`, `release-letter`, `follow-up-1`, `follow-up-2`, `advisory-1`, `advisory-2`, `advisory-3`, `advisory-4`, `advisor-evaluation`), especificando título y extensión permitida (`.docx` o `.pdf`).
 
 ### 5.2. Modelos de dominio y relaciones
 
@@ -212,7 +212,7 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/logout` | `AuthController@logout` | Revoca el token actual (`currentAccessToken()->delete()`). *(Cualquier rol autenticado)*. |
 | `GET` | `/api/user` | `AuthController@user` | Retorna el perfil del usuario autenticado. *(Cualquier rol autenticado)*. |
-| `GET` | `/api/student/expedients` | `StudentExpedientController@index` | Lista expedientes del alumno, catálogo de 11 requisitos, documentos heredados sin expediente y carreras/periodos. |
+| `GET` | `/api/student/expedients` | `StudentExpedientController@index` | Lista expedientes del alumno, catálogo de 13 requisitos, documentos heredados sin expediente y carreras/periodos. |
 | `POST` | `/api/student/career` | `StudentExpedientController@storeCareer` | Configura `career_code` si aún es nulo (`409` si ya existe). |
 | `POST` | `/api/student/expedients` | `StudentExpedientController@store` | Crea o recupera (`firstOrCreate`) el expediente para `period_name` + `year` usando la carrera del perfil. |
 | `GET` | `/api/student/documents` | `StudentDocumentController@index` | Lista documentos propios del usuario autenticado. |
@@ -224,7 +224,7 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | Método | Ruta | Controlador@Método | Descripción / Reglas |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/admin/documents` | `AdminDocumentController@index` | Resumen global (`active_students`, `uploaded_documents`, `documents_under_review`) y últimos 100 documentos. |
-| `GET` | `/api/admin/expedients` | `AdminExpedientController@index` | Lista expedientes con los 11 requisitos. Filtros: `career_code`, `period_name`, `year`, `search`. |
+| `GET` | `/api/admin/expedients` | `AdminExpedientController@index` | Lista expedientes con los 13 requisitos. Filtros: `career_code`, `period_name`, `year`, `search`. |
 | `PATCH` | `/api/admin/documents/{document}/review` | `AdminExpedientController@reviewDocument` | Evalúa un documento (`status` en `Aprobado`, `Rechazado`, `En revisión`; `feedback` opcional máx. 1000 caracteres). |
 | `POST` | `/api/admin/expedients/{expedient}/publish-report` | `AdminExpedientController@publishApprovedReport` | Promueve al catálogo público (`repository_entries`) el informe técnico aprobado (`technical-report-pdf` o `technical-report-docx`), copiando el archivo a `public-repository/`. |
 | `GET` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@index` | Lista paginada (20/pág.) de fichas del catálogo (publicadas y ocultas) con búsqueda por `search`. |
@@ -243,7 +243,7 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
   - `downloadPrivateFile(url, filename)`: descarga archivos protegidos mediante `fetch` con Bearer Token y genera un `Blob` descargable en el navegador.
   - `PublicView`: buscador multifactorial, filtros por carrera y rango de años, paginación y tarjetas de resultados.
   - `DublinCoreModal`: despliega 11 metadatos Dublin Core (`dc:*`), genera la referencia en formato APA 7.ª edición con copiado al portapapeles (`navigator.clipboard.writeText`), vista previa PDF (`?preview=1`) y descarga.
-  - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 11 requisitos con visualización de `status` y `feedback`.
+  - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 13 requisitos con visualización de `status` y `feedback`.
   - `AdminView`: pestañas de **Expedientes por Periodo**, **Catálogo Publicado**, **Publicación Manual** (acervo histórico) y **Auditoría de Documentos**, junto con métricas en tiempo real (`Summary`).
 - **`front/src/components/AuthModal.tsx`:** Maneja el modal deslizante de login y registro, consultando `/api/careers` al montarse y validando en cliente el dominio institucional `@lahuerta.tecmm.edu.mx` para el perfil estudiante.
 
@@ -264,7 +264,7 @@ php artisan test
 
 Cobertura implementada:
 - `tests/Feature/AdminExpedientTest.php` (4 pruebas): listado y filtrado por carrera/año, bloqueo `403` a no administradores, dictamen con `Rechazado` + `feedback`, y publicación en catálogo de un informe técnico `Aprobado`.
-- `tests/Feature/RepositoryAndDocumentsTest.php` (5 pruebas): búsqueda pública insensible a acentos filtrando solo `type='Residencia'` y `published=true`, carga privada y bloqueo `404` entre alumnos, bloqueo `403` a rol `reader`, creación de expediente con 11 requisitos usando la carrera del perfil, y asignación forzada de rol `institutional` con catálogo oficial vigente en `/api/register` y `/api/careers`.
+- `tests/Feature/RepositoryAndDocumentsTest.php` (5 pruebas): búsqueda pública insensible a acentos filtrando solo `type='Residencia'` y `published=true`, carga privada y bloqueo `404` entre alumnos, bloqueo `403` a rol `reader`, creación de expediente con 13 requisitos usando la carrera del perfil, y asignación forzada de rol `institutional` con catálogo oficial vigente en `/api/register` y `/api/careers`.
 - `tests/Unit/ExampleTest.php` y `tests/Feature/ExampleTest.php` (2 pruebas base del framework).
 
 ### 8.2. Frontend (`TypeScript` y `ESLint`)
