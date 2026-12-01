@@ -216,8 +216,8 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | `POST` | `/api/student/career` | `StudentExpedientController@storeCareer` | Configura `career_code` si aún es nulo (`409` si ya existe). |
 | `POST` | `/api/student/expedients` | `StudentExpedientController@store` | Crea o recupera (`firstOrCreate`) el expediente para `period_name` + `year` usando la carrera del perfil. |
 | `GET` | `/api/student/documents` | `StudentDocumentController@index` | Lista documentos propios del usuario autenticado. |
-| `POST` | `/api/student/documents` | `StudentDocumentController@store` | Carga directa de PDF (`max:10240` KB = 10 MB). |
-| `POST` | `/api/student/expedients/{expedient}/documents` | `StudentDocumentController@storeForRequirement` | Sube o reemplaza un requisito (`requirement_code`, `file` `.pdf`/`.docx`, máx. 10 MB). Restablece `status = 'Recibido'`, limpia `feedback` y borra el archivo previo del disco. |
+| `POST` | `/api/student/documents` | `StudentDocumentController@store` | Carga directa de PDF (`max:30720` KB = 30 MB). |
+| `POST` | `/api/student/expedients/{expedient}/documents` | `StudentDocumentController@storeForRequirement` | Sube o reemplaza un requisito (`requirement_code`, `file` `.pdf`/`.docx`, máx. 30 MB). Restablece `status = 'Recibido'`, limpia `feedback` y borra el archivo previo del disco. |
 | `GET` | `/api/student/documents/{document}/file` | `StudentDocumentController@download` | Descarga privada permitida solo al dueño o al rol `admin` (`404` en otro caso). |
 
 #### Rutas Protegidas — Administrador (`auth:sanctum`, rol `admin`)
@@ -228,7 +228,7 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | `PATCH` | `/api/admin/documents/{document}/review` | `AdminExpedientController@reviewDocument` | Evalúa un documento (`status` en `Aprobado`, `Rechazado`, `En revisión`; `feedback` opcional máx. 1000 caracteres). |
 | `POST` | `/api/admin/expedients/{expedient}/publish-report` | `AdminExpedientController@publishApprovedReport` | Promueve al catálogo público (`repository_entries`) el informe técnico aprobado (`technical-report-pdf` o `technical-report-docx`), copiando el archivo a `public-repository/`. |
 | `GET` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@index` | Lista paginada (20/pág.) de fichas del catálogo (publicadas y ocultas) con búsqueda por `search`. |
-| `POST` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@store` | Alta manual de ficha histórica (`title`, `type='Residencia'`, `author`, `career`, `institution`, `year`, `description`, `file` `.pdf`/`.docx` hasta 20 MB). |
+| `POST` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@store` | Alta manual de ficha histórica (`title`, `type='Residencia'`, `author`, `career`, `institution`, `year`, `description`, `file` `.pdf`/`.docx` hasta 30 MB). |
 | `PATCH` | `/api/admin/repository/entries/{entry}/toggle` | `AdminRepositoryEntryController@togglePublish` | Alterna la visibilidad pública (`published` true/false). |
 | `DELETE` | `/api/admin/repository/entries/{entry}` | `AdminRepositoryEntryController@destroy` | Elimina la ficha y su archivo físico en `public-repository/`. |
 
@@ -291,7 +291,7 @@ Esto ejecuta `tsc -b && vite build` y genera el resultado optimizado en `front/d
 Nginx actúa como proxy reverso y servidor de archivos estáticos (ver plantilla en `scripts/nginx-rebi.conf`):
 1. Las rutas de navegación SPA (`/`) usan `try_files $uri $uri/ /index.html;`.
 2. Las peticiones a `/api/` se dirigen a `/var/www/repositorio_residencias/backend/public/index.php` mediante `php8.3-fpm.sock`.
-3. Debe mantenerse `client_max_body_size 25M;` (o superior) en el bloque `server` de Nginx para permitir cargas de hasta 20 MB en la publicación manual sin recibir errores `HTTP 413`.
+3. Debe mantenerse `client_max_body_size 40M;` (o superior) en el bloque `server` de Nginx para permitir cargas de hasta 30 MB sin recibir errores `HTTP 413`.
 
 Comandos operativos en el servidor (`ubuntuserver`):
 ```bash
@@ -335,5 +335,5 @@ sudo chown -R www-data:www-data /var/www/repositorio_residencias/backend/storage
 | Síntoma | Causa habitual | Solución |
 | :--- | :--- | :--- |
 | **"No se pudo cargar la lista de carreras"** (`Failed to fetch`) | `front/.env` apunta a una URL antigua (ej. túnel anterior o `localhost:8000` en servidor). | Establecer `VITE_API_URL=/api` en `front/.env`, ejecutar `npm run build` y verificar que Nginx redirige `/api`. |
-| **Error `413 Request Entity Too Large` al subir PDF** | Límite por defecto de Nginx (1 MB) menor al límite de Laravel (10 MB / 20 MB). | Agregar `client_max_body_size 25M;` en la configuración del sitio en Nginx y recargar `nginx`. |
+| **Error `413 Request Entity Too Large` al subir PDF** | Límite por defecto de Nginx (1 MB) menor al límite de Laravel (30 MB). | Agregar `client_max_body_size 40M;` en la configuración del sitio en Nginx y recargar `nginx`. |
 | **Permiso denegado al guardar/borrar archivos en `storage/`** | Propietario incorrecto en el servidor (archivos creados como `root` o usuario SSH en lugar de `www-data`). | `sudo chown -R www-data:www-data /var/www/repositorio_residencias/backend/storage /var/www/repositorio_residencias/backend/bootstrap/cache` |

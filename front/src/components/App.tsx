@@ -164,9 +164,22 @@ async function request<T>(
   return response.json();
 }
 
-async function downloadPrivateFile(url: string, filename: string) {
+function resolveApiFileUrl(url: string): string {
+  const match = url.match(/\/api(\/.*)$/);
+  if (match) {
+    return `${API_URL}${match[1]}`;
+  }
+  return url;
+}
+
+async function downloadPrivateFile(
+  url: string,
+  filename: string,
+  mode: 'download' | 'preview' = 'download',
+) {
   const token = localStorage.getItem('auth_token');
-  const response = await fetch(url, {
+  const resolvedUrl = resolveApiFileUrl(url);
+  const response = await fetch(resolvedUrl, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
@@ -174,12 +187,24 @@ async function downloadPrivateFile(url: string, filename: string) {
     throw new Error('No fue posible descargar el archivo.');
   }
 
-  const objectUrl = URL.createObjectURL(await response.blob());
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+
+  if (mode === 'preview' && (blob.type === 'application/pdf' || filename.toLowerCase().endsWith('.pdf'))) {
+    const popup = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    if (popup) {
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      return;
+    }
+  }
+
   const link = document.createElement('a');
   link.href = objectUrl;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(objectUrl);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
 }
 
 function Header({
@@ -561,7 +586,7 @@ function PublicView({
                 {result.has_file && result.file_url ? (
                   <>
                     <a
-                      href={result.file_url}
+                      href={resolveApiFileUrl(result.file_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand-red-100)] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[var(--brand-red-80)]"
@@ -569,7 +594,7 @@ function PublicView({
                       <Download className="h-3.5 w-3.5" /> Descargar PDF
                     </a>
                     <a
-                      href={`${result.file_url}?preview=1`}
+                      href={`${resolveApiFileUrl(result.file_url)}?preview=1`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -889,8 +914,13 @@ function RequirementRow({
       });
       setFile(null);
       await onUploaded();
-    } catch {
-      setError(`No se pudo subir. Formato permitido: ${requirement.extensions.join(', ').toUpperCase()}; máximo 10 MB.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setError(
+        msg && msg !== 'No fue posible obtener la información'
+          ? `${msg} (Permitido: ${requirement.extensions.join(', ').toUpperCase()}; máximo 30 MB)`
+          : `No se pudo subir. Formato permitido: ${requirement.extensions.join(', ').toUpperCase()}; máximo 30 MB.`,
+      );
     } finally {
       setUploading(false);
     }
@@ -944,7 +974,13 @@ function RequirementRow({
 
             <button
               type="button"
-              onClick={() => void downloadPrivateFile(requirement.document!.file_url, `${requirement.title}.${requirement.extensions[0]}`)}
+              onClick={() => {
+                downloadPrivateFile(
+                  requirement.document!.file_url,
+                  `${requirement.title}.${requirement.extensions[0]}`,
+                  'preview',
+                ).catch((err) => setError(err instanceof Error ? err.message : 'No se pudo abrir el archivo.'));
+              }}
               className="flex items-center gap-1 rounded border border-[var(--palette-f-60)] bg-white px-2 py-1 text-xs hover:bg-[var(--palette-f-20)]"
             >
               <Eye className="h-4 w-4" /> Ver
@@ -1484,7 +1520,13 @@ function AdminView() {
 
                               <button
                                 type="button"
-                                onClick={() => void downloadPrivateFile(doc.file_url, `${req.title}.${req.extensions[0]}`)}
+                                onClick={() => {
+                                  downloadPrivateFile(
+                                    doc.file_url,
+                                    doc.original_name || `${req.title}.${req.extensions[0]}`,
+                                    'preview',
+                                  ).catch((err) => alert(err instanceof Error ? err.message : 'No se pudo abrir el archivo.'));
+                                }}
                                 className="flex items-center gap-1 rounded border border-[var(--palette-f-60)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--palette-a)] hover:bg-[var(--palette-f-20)]"
                               >
                                 <Eye className="h-3.5 w-3.5" />
@@ -1876,7 +1918,7 @@ function AdminView() {
                     <td className="px-4 py-3">
                       {entry.file_url ? (
                         <a
-                          href={entry.file_url}
+                          href={resolveApiFileUrl(entry.file_url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50"
@@ -1993,8 +2035,13 @@ function AdminView() {
                   <td className="px-4 py-3">{document.status}</td>
                   <td className="px-4 py-3">
                     <button
-                      onClick={() => void downloadPrivateFile(document.file_url, `${document.title}.pdf`)}
-                      className="flex items-center gap-1 rounded border border-[var(--palette-f-60)] px-2 py-1 text-xs"
+                      type="button"
+                      onClick={() => {
+                        downloadPrivateFile(document.file_url, `${document.title}.pdf`, 'download').catch((err) =>
+                          alert(err instanceof Error ? err.message : 'No se pudo descargar el archivo.'),
+                        );
+                      }}
+                      className="flex items-center gap-1 rounded border border-[var(--palette-f-60)] px-2 py-1 text-xs hover:bg-[var(--palette-f-20)]"
                     >
                       <Eye className="h-4 w-4" /> Descargar
                     </button>

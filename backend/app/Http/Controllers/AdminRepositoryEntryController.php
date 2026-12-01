@@ -38,7 +38,7 @@ class AdminRepositoryEntryController extends Controller
                 'description' => $entry->description,
                 'published' => $entry->published,
                 'file_name' => $entry->file_name,
-                'file_url' => $entry->file_path ? url('/api/repository/'.$entry->id.'/file') : null,
+                'file_url' => $entry->file_path ? '/api/repository/'.$entry->id.'/file' : null,
                 'created_at' => $entry->created_at->format('d/m/Y'),
             ]),
             'current_page' => $entries->currentPage(),
@@ -59,7 +59,7 @@ class AdminRepositoryEntryController extends Controller
             'institution' => ['nullable', 'string', 'max:180'],
             'year' => ['required', 'integer', 'min:1900', 'max:2100'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'file' => ['nullable', 'file', 'mimes:pdf,docx', 'max:20480'],
+            'file' => ['nullable', 'file', 'mimes:pdf,docx', 'max:30720'],
         ]);
 
         $filePath = null;

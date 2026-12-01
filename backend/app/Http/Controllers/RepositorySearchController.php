@@ -51,7 +51,7 @@ class RepositorySearchController extends Controller
                 'identifier' => $entry->identifier,
                 'has_file' => !empty($entry->file_path),
                 'file_name' => $entry->file_name,
-                'file_url' => $entry->file_path ? url('/api/repository/'.$entry->id.'/file') : null,
+                'file_url' => $entry->file_path ? '/api/repository/'.$entry->id.'/file' : null,
             ]),
             'current_page' => $entries->currentPage(),
             'last_page' => $entries->lastPage(),

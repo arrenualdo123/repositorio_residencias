@@ -26,7 +26,7 @@ class StudentDocumentController extends Controller
 
         $fields = $request->validate([
             'title' => ['required', 'string', 'max:150'],
-            'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:pdf', 'max:30720'],
         ]);
 
         $file = $fields['file'];
@@ -57,7 +57,7 @@ class StudentDocumentController extends Controller
 
         $fields = $request->validate([
             'requirement_code' => ['required', 'string', 'in:'.implode(',', array_keys(config('residence.requirements')))],
-            'file' => ['required', 'file', 'mimes:pdf,docx', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:pdf,docx', 'max:30720'],
         ]);
 
         $requirement = config('residence.requirements.'.$fields['requirement_code']);
@@ -118,7 +118,7 @@ class StudentDocumentController extends Controller
             'detail' => 'Subido el '.$document->created_at->format('d/m/Y').' · '.strtoupper(pathinfo($document->original_name, PATHINFO_EXTENSION)).' · '.number_format($document->size / 1024).' KB',
             'status' => $document->status,
             'feedback' => $document->feedback,
-            'file_url' => url('/api/student/documents/'.$document->id.'/file'),
+            'file_url' => '/api/student/documents/'.$document->id.'/file',
         ];
     }
 }

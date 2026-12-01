@@ -65,7 +65,7 @@ class AdminExpedientController extends Controller
                         'status'      => $doc->status,
                         'feedback'    => $doc->feedback,
                         'original_name' => $doc->original_name,
-                        'file_url'    => url('/api/student/documents/'.$doc->id.'/file'),
+                        'file_url'    => '/api/student/documents/'.$doc->id.'/file',
                         'uploaded_at' => $doc->created_at->format('d/m/Y H:i'),
                     ] : null,
                 ];

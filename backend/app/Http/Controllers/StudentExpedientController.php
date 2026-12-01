@@ -29,7 +29,7 @@ class StudentExpedientController extends Controller
                     'detail' => 'Subido el '.$document->created_at->format('d/m/Y').' · '.strtoupper(pathinfo($document->original_name, PATHINFO_EXTENSION)).' · '.number_format($document->size / 1024).' KB',
                     'status' => $document->status,
                     'feedback' => $document->feedback,
-                    'file_url' => url('/api/student/documents/'.$document->id.'/file'),
+                    'file_url' => '/api/student/documents/'.$document->id.'/file',
                 ])
                 ->values(),
             'career_code' => $request->user()->career_code,
@@ -100,7 +100,7 @@ class StudentExpedientController extends Controller
                         'detail' => 'Subido el '.$document->created_at->format('d/m/Y').' · '.strtoupper(pathinfo($document->original_name, PATHINFO_EXTENSION)).' · '.number_format($document->size / 1024).' KB',
                         'status' => $document->status,
                         'feedback' => $document->feedback,
-                        'file_url' => url('/api/student/documents/'.$document->id.'/file'),
+                        'file_url' => '/api/student/documents/'.$document->id.'/file',
                     ] : null,
                 ];
             })

@@ -24,7 +24,7 @@ class AdminDocumentController extends Controller
                 'student_name' => $document->user->name,
                 'email' => $document->user->email,
                 'status' => $document->status,
-                'file_url' => url('/api/student/documents/'.$document->id.'/file'),
+                'file_url' => '/api/student/documents/'.$document->id.'/file',
             ]);
 
         return response()->json([
