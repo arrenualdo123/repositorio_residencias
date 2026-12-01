@@ -1342,7 +1342,7 @@ function AdminView() {
           }`}
         >
           <Upload className="h-4 w-4" />
-          Publicación Manual
+          Publicar Residencia
         </button>
 
         <button
