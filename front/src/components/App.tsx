@@ -729,7 +729,13 @@ function PublicView({
 function StudentView() {
   const [expedients, setExpedients] = useState<ResidenceExpedient[]>([]);
   const [legacyDocuments, setLegacyDocuments] = useState<StudentDocument[]>([]);
-  const [careers, setCareers] = useState<Record<string, string>>({});
+  const [careers, setCareers] = useState<Record<string, string>>({
+    ISC: 'Ingeniería en Sistemas Computacionales',
+    IIA: 'Ingeniería en Industrias Alimentarias',
+    ARQ: 'Arquitectura',
+    LA: 'Licenciatura en Administración',
+    LCP: 'Licenciatura en Contador Público',
+  });
   const [profileCareerCode, setProfileCareerCode] = useState('');
   const [periods, setPeriods] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1150,7 +1156,13 @@ function AdminView() {
 
   // Expedientes State
   const [expedients, setExpedients] = useState<AdminExpedient[]>([]);
-  const [careers, setCareers] = useState<Record<string, string>>({});
+  const [careers, setCareers] = useState<Record<string, string>>({
+    ISC: 'Ingeniería en Sistemas Computacionales',
+    IIA: 'Ingeniería en Industrias Alimentarias',
+    ARQ: 'Arquitectura',
+    LA: 'Licenciatura en Administración',
+    LCP: 'Licenciatura en Contador Público',
+  });
   const [periods, setPeriods] = useState<string[]>([]);
   const [filterCareer, setFilterCareer] = useState('');
   const [filterPeriod, setFilterPeriod] = useState('');
@@ -2023,7 +2035,12 @@ function AdminView() {
 
           <label className="text-xs font-semibold">
             Carrera
-            <input name="career" maxLength={120} placeholder="Ej. Ingeniería en Sistemas Computacionales" className="mt-1 block w-full rounded border border-[var(--palette-f-60)] px-3 py-2 text-sm" />
+            <select name="career" required className="mt-1 block w-full rounded border border-[var(--palette-f-60)] bg-white px-3 py-2 text-sm">
+              <option value="">Selecciona una carrera</option>
+              {Object.entries(careers).map(([code, name]) => (
+                <option key={code} value={name}>{code} — {name}</option>
+              ))}
+            </select>
           </label>
 
           <label className="text-xs font-semibold">

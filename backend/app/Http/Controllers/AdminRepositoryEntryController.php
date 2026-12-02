@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\RepositoryEntry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class AdminRepositoryEntryController extends Controller
 {
@@ -73,11 +74,13 @@ class AdminRepositoryEntryController extends Controller
             $fileSize = $file->getSize();
         }
 
+        $career = $this->normalizeCareer($fields['career'] ?? null);
+
         $entry = RepositoryEntry::create([
             'title' => $fields['title'],
             'type' => $fields['type'],
             'author' => $fields['author'] ?? null,
-            'career' => $fields['career'] ?? null,
+            'career' => $career,
             'institution' => $fields['institution'] ?? null,
             'year' => $fields['year'],
             'description' => $fields['description'] ?? null,
@@ -91,6 +94,26 @@ class AdminRepositoryEntryController extends Controller
             'message' => 'La ficha se publicó en el repositorio.',
             'entry' => $entry,
         ], 201);
+    }
+
+    private function normalizeCareer(?string $rawCareer): ?string
+    {
+        $trimmed = trim((string) $rawCareer);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $needle = Str::lower(Str::ascii($trimmed));
+        foreach (config('residence.careers', []) as $code => $officialName) {
+            if (
+                $needle === Str::lower(Str::ascii($code))
+                || $needle === Str::lower(Str::ascii($officialName))
+            ) {
+                return $officialName;
+            }
+        }
+
+        return $trimmed;
     }
 
     public function destroy(Request $request, RepositoryEntry $entry)

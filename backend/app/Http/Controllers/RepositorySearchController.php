@@ -29,7 +29,23 @@ class RepositorySearchController extends Controller
             })
             ->when($filters['title'] ?? null, fn ($query, $title) => $query->where('search_title', 'like', '%'.Str::lower(Str::ascii($title)).'%'))
             ->when($filters['summary'] ?? null, fn ($query, $summary) => $query->where('search_summary', 'like', '%'.Str::lower(Str::ascii($summary)).'%'))
-            ->when($filters['career'] ?? null, fn ($query, $career) => $query->where('career', $career))
+            ->when($filters['career'] ?? null, function ($query, $career) {
+                $variants = [
+                    Str::lower($career),
+                    Str::lower(Str::ascii($career)),
+                ];
+                $needle = Str::lower(Str::ascii($career));
+                foreach (config('residence.careers', []) as $code => $officialName) {
+                    if ($needle === Str::lower(Str::ascii($officialName)) || $needle === Str::lower($code)) {
+                        $variants[] = Str::lower($code);
+                        $variants[] = Str::lower($officialName);
+                        $variants[] = Str::lower(Str::ascii($officialName));
+                    }
+                }
+                $variants = array_values(array_unique($variants));
+                $placeholders = implode(',', array_fill(0, count($variants), '?'));
+                $query->whereRaw("LOWER(career) IN ({$placeholders})", $variants);
+            })
             ->when($filters['year_from'] ?? null, fn ($query, $year) => $query->where('year', '>=', $year))
             ->when($filters['year_to'] ?? null, fn ($query, $year) => $query->where('year', '<=', $year))
             ->orderByDesc('year')
