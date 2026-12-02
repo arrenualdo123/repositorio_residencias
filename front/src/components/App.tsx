@@ -207,17 +207,42 @@ async function downloadPrivateFile(
   setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
 }
 
+type AppView = 'public' | 'catalog' | 'reader' | 'student' | 'admin';
+
+function pathForView(view: AppView): string {
+  if (view === 'admin') return '/panel-admin';
+  if (view === 'student') return '/expediente';
+  return '/';
+}
+
+function viewFromPath(pathname: string, role: string): AppView {
+  if (pathname.startsWith('/panel-admin') && role === 'admin') return 'admin';
+  if (pathname.startsWith('/expediente') && role === 'institutional') return 'student';
+  return role === 'reader' ? 'reader' : 'public';
+}
+
 function Header({
   isAuthenticated,
+  accountRole,
+  activeView,
   onNavigateToCatalog,
+  onNavigateToPanel,
   onOpenLogin,
   onLogout,
 }: {
   isAuthenticated: boolean;
+  accountRole: string;
+  activeView: AppView;
   onNavigateToCatalog: () => void;
+  onNavigateToPanel: () => void;
   onOpenLogin: () => void;
   onLogout: () => void;
 }) {
+  const hasDashboard = accountRole === 'admin' || accountRole === 'institutional';
+  const panelLabel = accountRole === 'admin' ? 'Panel Admin' : 'Mi Expediente';
+  const isCatalogActive = activeView === 'public' || activeView === 'catalog' || activeView === 'reader';
+  const isPanelActive = activeView === 'admin' || activeView === 'student';
+
   return (
     <>
       {/* Cintillo Institucional Superior */}
@@ -258,22 +283,40 @@ function Header({
             </div>
           </button>
 
-          <div className="flex items-center gap-6">
-            <nav className="hidden gap-5 text-sm font-semibold md:flex">
+          <div className="flex items-center gap-4 md:gap-6">
+            <nav className="flex items-center gap-2 text-sm font-semibold md:gap-5">
               <button
                 type="button"
                 onClick={() => onNavigateToCatalog()}
-                className="rounded px-2.5 py-1 text-white/90 hover:bg-white/15 hover:text-white transition-colors"
+                className={`hidden rounded px-2.5 py-1 transition-colors md:inline-flex ${
+                  isCatalogActive
+                    ? 'bg-white/20 text-white'
+                    : 'text-white/90 hover:bg-white/15 hover:text-white'
+                }`}
               >
                 Buscar
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigateToCatalog()}
-                className="rounded px-2.5 py-1 text-white/90 hover:bg-white/15 hover:text-white transition-colors"
-              >
-                Residencias
-              </button>
+              {hasDashboard ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigateToPanel()}
+                  className={`rounded px-2.5 py-1 transition-colors ${
+                    isPanelActive
+                      ? 'bg-white/20 text-white'
+                      : 'text-white/90 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  {panelLabel}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigateToCatalog()}
+                  className="hidden rounded px-2.5 py-1 text-white/90 transition-colors hover:bg-white/15 hover:text-white md:inline-flex"
+                >
+                  Residencias
+                </button>
+              )}
             </nav>
 
             <button
@@ -2109,25 +2152,47 @@ function Footer() {
 }
 
 export default function App() {
-  const [view, setView] = useState('public');
+  const [view, setView] = useState<AppView>('public');
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [accountRole, setAccountRole] = useState('');
   const [catalogRevision, setCatalogRevision] = useState(0);
 
+  function navigateToView(nextView: AppView, replace = false) {
+    const targetPath = pathForView(nextView);
+    if (window.location.pathname !== targetPath) {
+      if (replace) {
+        window.history.replaceState({ view: nextView }, '', targetPath);
+      } else {
+        window.history.pushState({ view: nextView }, '', targetPath);
+      }
+    }
+    setView(nextView);
+  }
+
   function navigateToCatalog() {
     setCatalogRevision((revision) => revision + 1);
-    setView('catalog');
+    navigateToView('catalog');
+  }
+
+  function navigateToPanel() {
+    if (accountRole === 'admin') {
+      navigateToView('admin');
+    } else if (accountRole === 'institutional') {
+      navigateToView('student');
+    } else {
+      navigateToCatalog();
+    }
   }
 
   function handleLoginSuccess(userData: { email: string; role: string }) {
     setIsLoginOpen(false);
     setAccountRole(userData.role);
     if (userData.role === 'admin') {
-      setView('admin');
+      navigateToView('admin');
     } else if (userData.role === 'institutional') {
-      setView('student');
+      navigateToView('student');
     } else {
-      setView('reader');
+      navigateToView('reader');
     }
   }
 
@@ -2135,7 +2200,7 @@ export default function App() {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('userSession');
     setAccountRole('');
-    setView('public');
+    navigateToView('public');
   }
 
   useEffect(() => {
@@ -2143,27 +2208,45 @@ export default function App() {
     if (token) {
       request<{ user: { email: string; role: string } }>('/user')
         .then((data) => {
-          setAccountRole(data.user.role);
-          if (data.user.role === 'admin') {
-            setView('admin');
-          } else if (data.user.role === 'institutional') {
-            setView('student');
-          } else {
-            setView('reader');
-          }
+          const role = data.user.role;
+          setAccountRole(role);
+          const currentPath = window.location.pathname;
+          const nextView =
+            currentPath === '/' || currentPath === ''
+              ? role === 'admin'
+                ? 'admin'
+                : role === 'institutional'
+                  ? 'student'
+                  : 'reader'
+              : viewFromPath(currentPath, role);
+          navigateToView(nextView, true);
         })
         .catch(() => {
           localStorage.removeItem('auth_token');
           setAccountRole('');
+          navigateToView('public', true);
         });
+    } else if (window.location.pathname !== '/') {
+      window.history.replaceState({ view: 'public' }, '', '/');
     }
   }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setView(viewFromPath(window.location.pathname, accountRole));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [accountRole]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--palette-f-20)] text-[var(--palette-a)]">
       <Header
         isAuthenticated={Boolean(accountRole)}
+        accountRole={accountRole}
+        activeView={view}
         onNavigateToCatalog={navigateToCatalog}
+        onNavigateToPanel={navigateToPanel}
         onOpenLogin={() => setIsLoginOpen(true)}
         onLogout={handleLogout}
       />
