@@ -11,8 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Rutas públicas
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
 Route::get('/careers', fn () => response()->json(['careers' => config('residence.careers')]));
 Route::get('/repository/search', [RepositorySearchController::class, 'index']);
 Route::get('/repository/{entry}/file', [RepositorySearchController::class, 'download']);

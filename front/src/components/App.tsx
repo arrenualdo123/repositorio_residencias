@@ -491,7 +491,7 @@ function PublicView({
   }
 
   useEffect(() => {
-    void searchRepository();
+    queueMicrotask(() => { void searchRepository(); });
     void request<{ careers: Record<string, string> }>('/careers')
       .then((data) => setCareerOptions(data.careers))
       .catch(() => setCareerOptions({}));
@@ -775,7 +775,7 @@ function StudentView() {
   }
 
   useEffect(() => {
-    void refreshExpedients();
+    queueMicrotask(() => { void refreshExpedients(); });
   }, []);
 
   if (loading) {
@@ -1274,9 +1274,11 @@ function AdminView() {
   }
 
   useEffect(() => {
-    void loadSummaryAndRecent();
-    void fetchExpedients();
-    void fetchCatalogEntries();
+    queueMicrotask(() => {
+      void loadSummaryAndRecent();
+      void fetchExpedients();
+      void fetchCatalogEntries();
+    });
   }, []);
 
   async function handleReview(docId: number, status: 'Aprobado' | 'Rechazado' | 'En revisión', feedback?: string) {
@@ -1295,8 +1297,8 @@ function AdminView() {
       setReviewAlert({ type: 'success', message: `Documento marcado como "${status}" correctamente.` });
       await fetchExpedients();
       await loadSummaryAndRecent();
-    } catch (err: any) {
-      setReviewAlert({ type: 'error', message: err.message || 'Error al calificar el documento.' });
+    } catch (err: unknown) {
+      setReviewAlert({ type: 'error', message: err instanceof Error ? err.message : 'Error al calificar el documento.' });
     } finally {
       setReviewingDocId(null);
     }
@@ -1325,8 +1327,8 @@ function AdminView() {
       setPublishFormDesc('');
       await loadSummaryAndRecent();
       await fetchCatalogEntries();
-    } catch (err: any) {
-      setPublishMessage(err.message || 'Error al publicar la ficha.');
+    } catch (err: unknown) {
+      setPublishMessage(err instanceof Error ? err.message : 'Error al publicar la ficha.');
     } finally {
       setPublishing(false);
     }
@@ -1363,7 +1365,8 @@ function AdminView() {
           r.document?.status === 'Aprobado'
       );
       if (report?.document) {
-        setPublishFormTitle(`Informe de Residencia - ${selectedExpedient.student_name}`);
+        const suggestedTitle = `Informe de Residencia - ${selectedExpedient.student_name}`;
+        queueMicrotask(() => setPublishFormTitle(suggestedTitle));
       }
     }
   }, [selectedExpedient]);

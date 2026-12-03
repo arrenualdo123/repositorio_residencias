@@ -81,9 +81,10 @@ class RepositorySearchController extends Controller
         abort_unless($entry->file_path && Storage::disk('local')->exists($entry->file_path), 404, 'El archivo no está disponible.');
 
         $fullPath = Storage::disk('local')->path($entry->file_path);
-        $displayName = $entry->file_name ?: Str::slug($entry->title).'.pdf';
+        $extension = strtolower(pathinfo($entry->file_path, PATHINFO_EXTENSION));
+        $displayName = $entry->file_name ?: Str::slug($entry->title).'.'.$extension;
 
-        if ($request->query('preview') === '1') {
+        if ($request->query('preview') === '1' && $extension === 'pdf') {
             return response()->file($fullPath, [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'inline; filename="'.$displayName.'"',

@@ -40,10 +40,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regError, setRegError] = useState('');
 
   useEffect(() => {
-    setIsActive(initialMode === 'register');
-  }, [initialMode]);
-
-  useEffect(() => {
     fetch(`${API_URL}/careers`, { headers: { Accept: 'application/json' } })
       .then(async (response) => {
         if (!response.ok) throw new Error('No se pudieron cargar las carreras.');
@@ -121,9 +117,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose?.();
       }, 1000);
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLoginState('idle');
-      setLoginError(err.message || 'Credenciales inválidas');
+      setLoginError(err instanceof Error ? err.message : 'Credenciales inválidas');
       setLoginShake(true);
       setTimeout(() => setLoginShake(false), 500);
     }
@@ -175,9 +171,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose?.();
       }, 1000);
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       setRegState('idle');
-      setRegError(err.message || 'Error al crear la cuenta');
+      setRegError(err instanceof Error ? err.message : 'Error al crear la cuenta');
       setRegShake(true);
       setTimeout(() => setRegShake(false), 500);
     }

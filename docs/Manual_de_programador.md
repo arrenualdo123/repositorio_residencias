@@ -20,7 +20,7 @@ El sistema implementa una arquitectura desacoplada **Cliente-Servidor** basada e
 
 | Capa | Tecnología | Versión / Especificación | Función principal |
 | :--- | :--- | :--- | :--- |
-| **Frontend (SPA)** | React + TypeScript + Vite + Tailwind CSS | React `^19.2.8`, TypeScript `~6.0.2`, Vite `^8.2.2`, Tailwind `^4.3.3` | Interfaz por roles (`PublicView`, `StudentView`, `AdminView`), gestión de formularios, ficha Dublin Core y cita APA 7.ª ed. |
+| **Frontend (SPA)** | React + TypeScript + Vite + Tailwind CSS | React `^19.2.8`, TypeScript `~6.0.2`, Vite `^8.4.1`, Tailwind `^4.3.3` | Interfaz por roles (`PublicView`, `StudentView`, `AdminView`), gestión de formularios, ficha Dublin Core y cita APA 7.ª ed. |
 | **Backend (API REST)** | Laravel + PHP | Laravel `^12.0`, PHP `>= 8.2` (producción: `8.3`) | Lógica de negocio, validación de archivos, control de acceso (RBAC) y acceso a datos mediante Eloquent ORM. |
 | **Autenticación** | Laravel Sanctum | `^4.0` | Emisión, almacenamiento (`personal_access_tokens`) y verificación de *Bearer Tokens*. |
 | **Base de Datos** | PostgreSQL | PostgreSQL `16` | Persistencia relacional, llaves foráneas, restricciones de unicidad e índices de búsqueda. |
@@ -63,7 +63,7 @@ repositorio_residencias/
 │   │   │   ├── AuthModal.css         # Estilos del modal de autenticación
 │   │   │   └── App.css / landing.*   # Estilos complementarios
 │   │   ├── Index.css                 # Variables de paleta institucional (--palette-a..f, --brand-navy)
-│   │   ├── Index.tsx / main.tsx      # Punto de montaje de React en #root
+│   │   ├── Index.tsx                 # Punto de montaje de React en #root
 │   │   └── declarations.d.ts
 │   ├── index.html                    # Documento HTML raíz (título ReBI-lh e ícono /icontsj.png)
 │   ├── package.json                  # Dependencias Node y scripts (dev, build, lint, preview)
