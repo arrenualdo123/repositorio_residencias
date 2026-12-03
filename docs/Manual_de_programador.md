@@ -4,7 +4,7 @@
 **Carrera:** Ingeniería en Sistemas Computacionales (`ISIC-2010-224`)  
 **Autor:** Jese Salomon Arreola Torres (No. de Control: `220112251`)  
 **Versión del sistema:** 1.0  
-**Fecha:** Noviembre de 2026  
+**Fecha:** Diciembre de 2026  
 
 ---
 
@@ -72,7 +72,7 @@ repositorio_residencias/
 ├── scripts/
 │   ├── backup.sh                     # Script de respaldo de PostgreSQL + storage/app en .tar.gz
 │   └── nginx-rebi.conf               # Plantilla de configuración Nginx para SPA + /api
-└── docs/                             # Documentación técnica, diagramas y avances del informe
+└── docs/                             # Documentación técnica del proyecto (Manual del Programador)
 ```
 
 ---
@@ -204,7 +204,7 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | `POST` | `/api/register` | `AuthController@register` | Registro (`name`, `email`, `password`, `password_confirmation`, `career_code` si es institucional). |
 | `POST` | `/api/login` | `AuthController@login` | Autenticación (`email`, `password`). Devuelve `{ user, token }`. |
 | `GET` | `/api/careers` | Closure (`routes/api.php`) | Devuelve `{ careers }` desde `config('residence.careers')`. |
-| `GET` | `/api/repository/search` | `RepositorySearchController@index` | Búsqueda pública paginada (15/pág.) con `published=true` y `type='Residencia'`. Filtros: `q`, `title`, `summary`, `career`, `year_from`, `year_to`. |
+| `GET` | `/api/repository/search` | `RepositorySearchController@index` | Búsqueda pública paginada (15/pág.) con `published=true` y `type='Residencia'`. Filtros: `q`, `title`, `summary`, `career` (tolera mayúsculas, sin acentos y siglas `ISC`–`LCP`), `year_from`, `year_to`. |
 | `GET` | `/api/repository/{entry}/file` | `RepositorySearchController@download` | Descarga o vista en línea (`?preview=1`) del PDF si `published=true`. |
 
 #### Rutas Protegidas — Alumno (`auth:sanctum`, rol `institutional`)
@@ -228,7 +228,7 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | `PATCH` | `/api/admin/documents/{document}/review` | `AdminExpedientController@reviewDocument` | Evalúa un documento (`status` en `Aprobado`, `Rechazado`, `En revisión`; `feedback` opcional máx. 1000 caracteres). |
 | `POST` | `/api/admin/expedients/{expedient}/publish-report` | `AdminExpedientController@publishApprovedReport` | Promueve al catálogo público (`repository_entries`) el informe técnico aprobado (`technical-report-pdf` o `technical-report-docx`), copiando el archivo a `public-repository/`. |
 | `GET` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@index` | Lista paginada (20/pág.) de fichas del catálogo (publicadas y ocultas) con búsqueda por `search`. |
-| `POST` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@store` | Alta manual de ficha histórica (`title`, `type='Residencia'`, `author`, `career`, `institution`, `year`, `description`, `file` `.pdf`/`.docx` hasta 30 MB). |
+| `POST` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@store` | Alta manual de ficha histórica (`title`, `type='Residencia'`, `author`, `career` —normalizada al catálogo oficial—, `institution`, `year`, `description`, `file` `.pdf`/`.docx` hasta 30 MB). |
 | `PATCH` | `/api/admin/repository/entries/{entry}/toggle` | `AdminRepositoryEntryController@togglePublish` | Alterna la visibilidad pública (`published` true/false). |
 | `DELETE` | `/api/admin/repository/entries/{entry}` | `AdminRepositoryEntryController@destroy` | Elimina la ficha y su archivo físico en `public-repository/`. |
 
@@ -239,12 +239,14 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 ### 7.1. Componentes y flujo de vistas
 - **`front/src/Index.tsx` / `main.tsx`:** Monta la aplicación en `#root`.
 - **`front/src/components/App.tsx`:**
+  - Enrutamiento SPA con History API (`window.history` + `popstate`) para soportar URLs reales (`/`, `/expediente`, `/panel-admin`) y los botones Atrás/Adelante del navegador.
+  - `Header`: barra superior con botón dinámico según el rol autenticado (**`Panel Admin`** para `admin`, **`Mi Expediente`** para `institutional` o **`Residencias`** para visitantes) además del enlace **`Buscar`** hacia `/`.
   - `request<T>(endpoint, options)`: wrapper sobre `fetch` que lee `auth_token` de `localStorage`, inyecta `Authorization: Bearer <token>`, respeta `FormData` omitiendo `Content-Type: application/json` al subir archivos y extrae mensajes de error JSON.
-  - `downloadPrivateFile(url, filename)`: descarga archivos protegidos mediante `fetch` con Bearer Token y genera un `Blob` descargable en el navegador.
-  - `PublicView`: buscador multifactorial, filtros por carrera y rango de años, paginación y tarjetas de resultados.
-  - `DublinCoreModal`: despliega 11 metadatos Dublin Core (`dc:*`), genera la referencia en formato APA 7.ª edición con copiado al portapapeles (`navigator.clipboard.writeText`), vista previa PDF (`?preview=1`) y descarga.
-  - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 13 requisitos con visualización de `status` y `feedback`.
-  - `AdminView`: pestañas de **Expedientes por Periodo**, **Catálogo Publicado**, **Publicación Manual** (acervo histórico) y **Auditoría de Documentos**, junto con métricas en tiempo real (`Summary`).
+  - `resolveApiFileUrl(url)` y `downloadPrivateFile(url, filename, mode)`: resuelven rutas `/api/...` respecto a `VITE_API_URL` (compatible con túneles y local), descargan archivos protegidos con Bearer Token en un `Blob` y abren PDFs en pestaña nueva cuando `mode = 'preview'` (`Ver` / `Ver Archivo`) o descargan cuando `mode = 'download'`.
+  - `PublicView`: buscador multifactorial, filtros por carrera y rango de años, paginación, tarjetas de resultados con botones **`Descargar PDF`** y **`Ver en línea`** (`?preview=1`).
+  - `DublinCoreModal`: despliega los 11 metadatos Dublin Core (`dc:*`) y genera la referencia en formato APA 7.ª edición con copiado al portapapeles (`navigator.clipboard.writeText`).
+  - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 13 requisitos con visualización de `status`, `feedback` y mensajes de error del servidor.
+  - `AdminView`: pestañas de **Expedientes por Periodo**, **Catálogo Publicado**, **Publicar Residencia** (alta directa con selector `<select>` de las 5 carreras oficiales) y **Auditoría de Documentos**, junto con métricas en tiempo real (`Summary`).
 - **`front/src/components/AuthModal.tsx`:** Maneja el modal deslizante de login y registro, consultando `/api/careers` al montarse y validando en cliente el dominio institucional `@lahuerta.tecmm.edu.mx` para el perfil estudiante.
 
 ### 7.2. Sistema de diseño (`front/src/Index.css`)
@@ -291,13 +293,13 @@ Esto ejecuta `tsc -b && vite build` y genera el resultado optimizado en `front/d
 Nginx actúa como proxy reverso y servidor de archivos estáticos (ver plantilla en `scripts/nginx-rebi.conf`):
 1. Las rutas de navegación SPA (`/`) usan `try_files $uri $uri/ /index.html;`.
 2. Las peticiones a `/api/` se dirigen a `/var/www/repositorio_residencias/backend/public/index.php` mediante `php8.3-fpm.sock`.
-3. Debe mantenerse `client_max_body_size 40M;` (o superior) en el bloque `server` de Nginx para permitir cargas de hasta 30 MB sin recibir errores `HTTP 413`.
+3. Debe mantenerse `client_max_body_size 40M;` (o superior) en el bloque `server` de Nginx y ajustar PHP-FPM (`/etc/php/8.3/fpm/php.ini`) con `upload_max_filesize = 35M` y `post_max_size = 40M` para permitir cargas de hasta 30 MB sin recibir errores `HTTP 413` ni rechazos silenciosos de PHP.
 
 Comandos operativos en el servidor (`ubuntuserver`):
 ```bash
-# Validar sintaxis y recargar Nginx / PHP-FPM tras cambios
+# Validar sintaxis y recargar Nginx / reiniciar PHP-FPM tras cambios
 sudo nginx -t
-sudo systemctl reload nginx php8.3-fpm
+sudo systemctl restart php8.3-fpm && sudo systemctl reload nginx
 
 # Verificar estado de servicios y habilitación al arranque
 sudo systemctl is-enabled nginx postgresql php8.3-fpm cloudflared
@@ -305,7 +307,7 @@ sudo systemctl status nginx php8.3-fpm postgresql cloudflared --no-pager
 ```
 
 ### 9.3. Respaldo y Restauración (`scripts/backup.sh`)
-El script `scripts/backup.sh` genera un archivo comprimido diario en `/var/backups/repositorio_residencias/backup_repositorio_YYYYMMDD_HHMMSS.tar.gz` que contiene:
+El script `scripts/backup.sh` genera un archivo comprimido diario en `/var/backups/repositorio_residencias/backup_repositorio_YYYYMMDD_HHMMSS.tar.gz` (se recomienda configurar `BACKUP_DIR` hacia un segundo disco montado en `/mnt/...` o copiar periódicamente los archivos generados a otro equipo mediante `scp`/`rsync` por Tailscale para protegerse ante fallas físicas de disco) que contiene:
 1. Volcado binario completo de PostgreSQL (`pg_dump -F c -b`).
 2. Empaquetado íntegro de `/var/www/repositorio_residencias/backend/storage/app` (incluyendo `private/`).
 3. Rotación automática que elimina respaldos con más de 7 días de antigüedad (`-mtime +7 -delete`).
@@ -335,5 +337,5 @@ sudo chown -R www-data:www-data /var/www/repositorio_residencias/backend/storage
 | Síntoma | Causa habitual | Solución |
 | :--- | :--- | :--- |
 | **"No se pudo cargar la lista de carreras"** (`Failed to fetch`) | `front/.env` apunta a una URL antigua (ej. túnel anterior o `localhost:8000` en servidor). | Establecer `VITE_API_URL=/api` en `front/.env`, ejecutar `npm run build` y verificar que Nginx redirige `/api`. |
-| **Error `413 Request Entity Too Large` al subir PDF** | Límite por defecto de Nginx (1 MB) menor al límite de Laravel (30 MB). | Agregar `client_max_body_size 40M;` en la configuración del sitio en Nginx y recargar `nginx`. |
+| **Error `413` o rechazo de PDFs mayores a 2 MB** | Límite por defecto de PHP (`upload_max_filesize = 2M`, `post_max_size = 8M`) o de Nginx (`1M`) menor al límite de Laravel (30 MB). | Configurar `upload_max_filesize = 35M` y `post_max_size = 40M` en `/etc/php/8.3/fpm/php.ini`, `client_max_body_size 40M;` en Nginx, reiniciar `php8.3-fpm` y recargar `nginx`. |
 | **Permiso denegado al guardar/borrar archivos en `storage/`** | Propietario incorrecto en el servidor (archivos creados como `root` o usuario SSH en lugar de `www-data`). | `sudo chown -R www-data:www-data /var/www/repositorio_residencias/backend/storage /var/www/repositorio_residencias/backend/bootstrap/cache` |
