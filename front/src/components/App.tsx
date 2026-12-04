@@ -442,7 +442,10 @@ function DublinCoreModal({
   const formattedAuthor = formatApaAuthors(result.author);
   const formattedYear = result.year ? String(result.year) : 's.f.';
   const formattedTitle = formatApaTitle(result.title);
-  const apaCitation = `${formattedAuthor} (${formattedYear}). ${formattedTitle} [Informe de residencia profesional, TSJ La Huerta]. Repositorio Institucional Digital.`;
+  const entryUrl = result.has_file
+    ? `${window.location.origin}/api/repository/${result.id}/file?preview=1`
+    : window.location.origin;
+  const apaCitation = `${formattedAuthor} (${formattedYear}). ${formattedTitle} [Informe de residencia profesional, Tecnológico Superior de Jalisco, Unidad Académica La Huerta]. Repositorio Bibliográfico Institucional REBI-TSJ. ${entryUrl}`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(apaCitation);
@@ -497,7 +500,8 @@ function DublinCoreModal({
               </button>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-800 select-all">
-              {formattedAuthor} ({formattedYear}). <em>{formattedTitle}</em> [Informe de residencia profesional, TSJ La Huerta]. Repositorio Institucional Digital.
+              {formattedAuthor} ({formattedYear}). <em>{formattedTitle}</em> [Informe de residencia profesional, Tecnológico Superior de Jalisco, Unidad Académica La Huerta]. Repositorio Bibliográfico Institucional REBI-TSJ.{' '}
+              <span className="break-all">{entryUrl}</span>
             </p>
           </div>
 
