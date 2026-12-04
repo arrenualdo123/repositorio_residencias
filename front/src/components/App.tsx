@@ -332,6 +332,103 @@ function Header({
   );
 }
 
+const AUTHOR_PREFIX_RE = /^(?:ing|lic|arq|dr|dra|mtro|mtra|c\.?p|m\.?c|prof|profa|isc|l\.?a|l\.?c\.?p)\.?\s+/i;
+const NAME_PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'da', 'das', 'do', 'dos', 'san', 'santa']);
+
+function capitalizeEs(word: string): string {
+  const lower = word.toLocaleLowerCase('es-MX');
+  return lower.charAt(0).toLocaleUpperCase('es-MX') + lower.slice(1);
+}
+
+function formatSingleApaAuthor(rawAuthor: string): string {
+  let clean = rawAuthor.trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+
+  while (AUTHOR_PREFIX_RE.test(clean)) {
+    clean = clean.replace(AUTHOR_PREFIX_RE, '').trim();
+  }
+
+  if (clean.includes(',')) {
+    const [lastPart, firstPart] = clean.split(',').map((s) => s.trim());
+    if (!firstPart) return clean;
+    const formattedLast = lastPart
+      .split(' ')
+      .map((w, idx) => (idx > 0 && NAME_PARTICLES.has(w.toLocaleLowerCase('es-MX')) ? w.toLocaleLowerCase('es-MX') : capitalizeEs(w)))
+      .join(' ');
+    const initials = firstPart
+      .split(/[\s.]+/)
+      .filter((w) => w && !NAME_PARTICLES.has(w.toLocaleLowerCase('es-MX')))
+      .map((w) => `${w.charAt(0).toLocaleUpperCase('es-MX')}.`)
+      .join(' ');
+    return initials ? `${formattedLast}, ${initials}` : formattedLast;
+  }
+
+  const tokens = clean.split(' ').filter(Boolean);
+  if (tokens.length === 1) return capitalizeEs(tokens[0]);
+
+  const pullSurnameStart = (endIndex: number): number => {
+    let start = endIndex;
+    while (start > 1 && NAME_PARTICLES.has(tokens[start - 1].toLocaleLowerCase('es-MX'))) {
+      start -= 1;
+    }
+    return start;
+  };
+
+  let surnameStart = pullSurnameStart(tokens.length - 1);
+
+  if (tokens.length >= 3 && surnameStart >= 2) {
+    const firstGroupStart = pullSurnameStart(surnameStart - 1);
+    if (firstGroupStart >= 1) {
+      surnameStart = firstGroupStart;
+    }
+  }
+
+  const givenTokens = tokens.slice(0, surnameStart);
+  const surnameTokens = tokens.slice(surnameStart);
+
+  const formattedSurname = surnameTokens
+    .map((w, idx) => (idx > 0 && NAME_PARTICLES.has(w.toLocaleLowerCase('es-MX')) ? w.toLocaleLowerCase('es-MX') : capitalizeEs(w)))
+    .join(' ');
+
+  const initials = givenTokens
+    .filter((w) => !NAME_PARTICLES.has(w.toLocaleLowerCase('es-MX')))
+    .map((w) => `${w.charAt(0).toLocaleUpperCase('es-MX')}.`)
+    .join(' ');
+
+  return initials ? `${formattedSurname}, ${initials}` : formattedSurname;
+}
+
+function formatApaAuthors(raw?: string): string {
+  const value = (raw || '').trim();
+  if (!value) return 'Autor no especificado';
+
+  const parts = value.includes(';')
+    ? value.split(';')
+    : value.includes(' & ')
+      ? value.split(/\s+&\s+/)
+      : [value];
+
+  const formatted = parts.map(formatSingleApaAuthor).filter(Boolean);
+  if (formatted.length === 0) return 'Autor no especificado';
+  if (formatted.length === 1) return formatted[0];
+  if (formatted.length === 2) return `${formatted[0]} y ${formatted[1]}`;
+  return `${formatted.slice(0, -1).join(', ')} y ${formatted[formatted.length - 1]}`;
+}
+
+function formatApaTitle(rawTitle: string): string {
+  const trimmed = rawTitle.trim().replace(/\s+/g, ' ');
+  if (!trimmed) return '';
+  const isAllCaps =
+    trimmed === trimmed.toLocaleUpperCase('es-MX') &&
+    trimmed !== trimmed.toLocaleLowerCase('es-MX');
+  if (!isAllCaps) return trimmed;
+
+  const lower = trimmed.toLocaleLowerCase('es-MX');
+  return lower.replace(/(^\s*[a-záéíóúüñ]|:\s+[a-záéíóúüñ])/g, (match) =>
+    match.toLocaleUpperCase('es-MX')
+  );
+}
+
 // Modal de Metadatos Dublin Core y Cita APA
 function DublinCoreModal({
   result,
@@ -342,7 +439,10 @@ function DublinCoreModal({
 }) {
   const [copied, setCopied] = useState(false);
 
-  const apaCitation = `${result.author || 'Autor no especificado'} (${result.year || 's.f.'}). ${result.title} [Informe de Residencia Profesional, TSJ La Huerta]. Repositorio Institucional Digital.`;
+  const formattedAuthor = formatApaAuthors(result.author);
+  const formattedYear = result.year ? String(result.year) : 's.f.';
+  const formattedTitle = formatApaTitle(result.title);
+  const apaCitation = `${formattedAuthor} (${formattedYear}). ${formattedTitle} [Informe de residencia profesional, TSJ La Huerta]. Repositorio Institucional Digital.`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(apaCitation);
@@ -396,8 +496,8 @@ function DublinCoreModal({
                 {copied ? '¡Copiado!' : 'Copiar Cita'}
               </button>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-800 italic select-all">
-              {apaCitation}
+            <p className="mt-2 text-xs leading-relaxed text-slate-800 select-all">
+              {formattedAuthor} ({formattedYear}). <em>{formattedTitle}</em> [Informe de residencia profesional, TSJ La Huerta]. Repositorio Institucional Digital.
             </p>
           </div>
 
