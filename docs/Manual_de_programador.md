@@ -104,6 +104,8 @@ php artisan key:generate
 php artisan migrate
 ```
 
+> Nota: `backend/.env` no se versiona (usa `backend/.env.example` como plantilla). `php artisan storage:link` no es necesario: los archivos se sirven por controladores autenticados/públicos controlados.
+
 Variables clave en `backend/.env`:
 
 ```ini
@@ -120,15 +122,18 @@ DB_USERNAME=<usuario_postgres>
 DB_PASSWORD=<contraseña_segura>
 
 FILESYSTEM_DISK=local
+
+# Expiración de tokens Sanctum en minutos (1440 = 24 horas)
+SANCTUM_TOKEN_EXPIRATION=1440
 ```
 
 ### 4.4. Configuración del Frontend
 ```bash
 cd front
-npm install
+npm ci   # recomendado (usa package-lock.json); alternativamente: npm install
 ```
 
-Archivo `front/.env`:
+Archivo `front/.env` (no se versiona; créalo manualmente):
 - **En desarrollo local** (sin Nginx, usando `php artisan serve` + `npm run dev`):
   ```ini
   VITE_API_URL=http://localhost:8000/api
@@ -137,6 +142,8 @@ Archivo `front/.env`:
   ```ini
   VITE_API_URL=/api
   ```
+
+> En producción, frontend y API comparten el mismo origen (`/` y `/api` detrás de Nginx), por lo que CORS no interviene. La configuración CORS del backend aplica principalmente al desarrollo local (`localhost:5173`).
 
 ### 4.5. Ejecución en desarrollo
 Abrir dos terminales:
@@ -192,20 +199,23 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 ## 6. Seguridad, RBAC y Especificación de la API REST
 
 ### 6.1. Autenticación y Control de Acceso Basado en Roles (RBAC)
-1. **Registro (`AuthController::register`):** El rol **no** se toma del cuerpo enviado por el cliente. Si el correo termina en `@lahuerta.tecmm.edu.mx` (sin distinguir mayúsculas), se asigna `role = 'institutional'` y se exige `career_code` válido de `config('residence.careers')`. Cualquier otro dominio recibe `role = 'reader'`.
+1. **Registro (`AuthController::register`):** El rol **no** se toma del cuerpo enviado por el cliente. Si el correo termina en `@lahuerta.tecmm.edu.mx` (sin distinguir mayúsculas), se asigna `role = 'institutional'` y se exige `career_code` válido de `config('residence.careers')`. Cualquier otro dominio recibe `role = 'reader'`. No existe verificación por correo/SMTP (fuera del alcance); la validez institucional se controla por el dominio y por la revisión administrativa operativa.
 2. **Inicio de sesión (`AuthController::login`):** Valida el hash con `Hash::check` y emite un token Sanctum (`$user->createToken('auth_token')->plainTextToken`).
-3. **Autorización por controlador:** Las rutas privadas se protegen con `middleware('auth:sanctum')`. Dentro de cada método se verifica el rol mediante `abort_unless($request->user()->role === '...', 403)` y la propiedad de recursos (`abort_unless($request->user()->id === $expedient->user_id, 404)`).
+3. **Límite de intentos (rate limiting):** Las rutas `POST /api/register` y `POST /api/login` aplican `throttle:6,1` (máximo 6 intentos por minuto por IP) para mitigar fuerza bruta y abuso de registro.
+4. **Expiración de tokens:** Sanctum expira tokens según `config/sanctum.php` (`expiration`), configurado como `(int) env('SANCTUM_TOKEN_EXPIRATION', 1440)` minutos (24 horas por defecto). Al expirar, las peticiones protegidas responden `401` y el cliente debe iniciar sesión nuevamente.
+5. **Sesión en el frontend:** El token se guarda en `localStorage` (`auth_token`) y se envía como `Authorization: Bearer <token>`. Al cerrar sesión se revoca el token actual en backend (`POST /api/logout`) y el frontend limpia la sesión local.
+6. **Autorización por controlador:** Las rutas privadas se protegen con `middleware('auth:sanctum')`. Dentro de cada método se verifica el rol mediante `abort_unless($request->user()->role === '...', 403)` y la propiedad de recursos (`abort_unless($request->user()->id === $expedient->user_id, 404)`).
 
 ### 6.2. Catálogo de Endpoints (`backend/routes/api.php`)
 
 #### Rutas Públicas
 | Método | Ruta | Controlador@Método | Descripción / Parámetros |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/register` | `AuthController@register` | Registro (`name`, `email`, `password`, `password_confirmation`, `career_code` si es institucional). |
-| `POST` | `/api/login` | `AuthController@login` | Autenticación (`email`, `password`). Devuelve `{ user, token }`. |
+| `POST` | `/api/register` | `AuthController@register` | Registro (`name`, `email`, `password`, `password_confirmation`, `career_code` si es institucional). Protegida con `throttle:6,1`. |
+| `POST` | `/api/login` | `AuthController@login` | Autenticación (`email`, `password`). Devuelve `{ user, token }`. Protegida con `throttle:6,1`. |
 | `GET` | `/api/careers` | Closure (`routes/api.php`) | Devuelve `{ careers }` desde `config('residence.careers')`. |
 | `GET` | `/api/repository/search` | `RepositorySearchController@index` | Búsqueda pública paginada (15/pág.) con `published=true` y `type='Residencia'`. Filtros: `q`, `title`, `summary`, `career` (tolera mayúsculas, sin acentos y siglas `ISC`–`LCP`), `year_from`, `year_to`. |
-| `GET` | `/api/repository/{entry}/file` | `RepositorySearchController@download` | Descarga o vista en línea (`?preview=1`) del PDF si `published=true`. |
+| `GET` | `/api/repository/{entry}/file` | `RepositorySearchController@download` | Descarga del archivo si `published=true`. Con `?preview=1` se muestra en línea solo si el archivo es PDF; para `.docx` u otro formato se fuerza la descarga con el MIME real. |
 
 #### Rutas Protegidas — Alumno (`auth:sanctum`, rol `institutional`)
 | Método | Ruta | Controlador@Método | Descripción / Reglas |
@@ -237,13 +247,13 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 ## 7. Arquitectura del Frontend (`front/`)
 
 ### 7.1. Componentes y flujo de vistas
-- **`front/src/Index.tsx` / `main.tsx`:** Monta la aplicación en `#root`.
+- **`front/src/Index.tsx`:** Punto de montaje de React en `#root` (importa `App.tsx` y `Index.css`).
 - **`front/src/components/App.tsx`:**
   - Enrutamiento SPA con History API (`window.history` + `popstate`) para soportar URLs reales (`/`, `/expediente`, `/panel-admin`) y los botones Atrás/Adelante del navegador.
   - `Header`: barra superior con botón dinámico según el rol autenticado (**`Panel Admin`** para `admin`, **`Mi Expediente`** para `institutional` o **`Residencias`** para visitantes) además del enlace **`Buscar`** hacia `/`.
   - `request<T>(endpoint, options)`: wrapper sobre `fetch` que lee `auth_token` de `localStorage`, inyecta `Authorization: Bearer <token>`, respeta `FormData` omitiendo `Content-Type: application/json` al subir archivos y extrae mensajes de error JSON.
   - `resolveApiFileUrl(url)` y `downloadPrivateFile(url, filename, mode)`: resuelven rutas `/api/...` respecto a `VITE_API_URL` (compatible con túneles y local), descargan archivos protegidos con Bearer Token en un `Blob` y abren PDFs en pestaña nueva cuando `mode = 'preview'` (`Ver` / `Ver Archivo`) o descargan cuando `mode = 'download'`.
-  - `PublicView`: buscador multifactorial, filtros por carrera y rango de años, paginación, tarjetas de resultados con botones **`Descargar PDF`** y **`Ver en línea`** (`?preview=1`).
+  - `PublicView`: buscador multifactorial, filtros por carrera y rango de años, paginación, tarjetas de resultados con botones **`Descargar PDF`** y **`Ver en línea`** (`?preview=1`; la vista en línea solo aplica a PDF).
   - `DublinCoreModal`: despliega los 11 metadatos Dublin Core (`dc:*`) y genera la referencia en formato APA 7.ª edición con copiado al portapapeles (`navigator.clipboard.writeText`).
   - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 13 requisitos con visualización de `status`, `feedback` y mensajes de error del servidor.
   - `AdminView`: pestañas de **Expedientes por Periodo**, **Catálogo Publicado**, **Publicar Residencia** (alta directa con selector `<select>` de las 5 carreras oficiales) y **Auditoría de Documentos**, junto con métricas en tiempo real (`Summary`).
