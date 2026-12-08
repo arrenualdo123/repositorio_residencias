@@ -266,7 +266,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="sub">Solo para consulta — el registro no otorga permisos de edición.</div>
 
             {regError && <div style={{ color: 'var(--palette-d)', fontSize: '13px', marginBottom: '10px' }}>{regError}</div>}
-            {regNotice && <div style={{ color: 'var(--palette-c)', fontSize: '13px', marginBottom: '10px' }}>{regNotice}</div>}
+            {regNotice && (
+              <div
+                role="status"
+                style={{
+                  marginTop: '4px',
+                  marginBottom: '12px',
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  border: '1px solid #b7e4c7',
+                  background: 'linear-gradient(180deg, #f3fbf6 0%, #eaf7ef 100%)',
+                  color: '#1f6b45',
+                  fontSize: '13px',
+                  lineHeight: 1.45,
+                  boxShadow: '0 6px 16px rgba(31, 107, 69, 0.08)',
+                }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span aria-hidden="true">⏳</span>
+                  Registro recibido
+                </div>
+                <div>{regNotice}</div>
+              </div>
+            )}
 
             <div className="role-select">
               <div className={`role-opt ${role === 'estudiante' ? 'active' : ''}`} onClick={() => setRole('estudiante')}>

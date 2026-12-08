@@ -216,17 +216,27 @@ async function downloadPrivateFile(
 }
 
 type AppView = 'public' | 'catalog' | 'reader' | 'student' | 'admin';
+type AuthRoute = 'login' | 'register' | null;
 
-function pathForView(view: AppView): string {
+function pathForView(view: AppView, authRoute: AuthRoute = null): string {
+  if (authRoute === 'login') return '/ingresar';
+  if (authRoute === 'register') return '/registro';
   if (view === 'admin') return '/panel-admin';
   if (view === 'student') return '/expediente';
-  return '/';
+  return '/buscar';
 }
 
-function viewFromPath(pathname: string, role: string): AppView {
-  if (pathname.startsWith('/panel-admin') && role === 'admin') return 'admin';
-  if (pathname.startsWith('/expediente') && role === 'institutional') return 'student';
-  return role === 'reader' ? 'reader' : 'public';
+function routeFromPath(pathname: string, role: string): { view: AppView; authRoute: AuthRoute } {
+  const path = pathname.toLowerCase();
+  if (path.startsWith('/panel-admin')) {
+    return { view: role === 'admin' ? 'admin' : role === 'reader' ? 'reader' : 'public', authRoute: null };
+  }
+  if (path.startsWith('/expediente') || path.startsWith('/mi-expediente')) {
+    return { view: role === 'institutional' ? 'student' : role === 'reader' ? 'reader' : 'public', authRoute: null };
+  }
+  if (path.startsWith('/registro')) return { view: role === 'reader' ? 'reader' : 'public', authRoute: 'register' };
+  if (path.startsWith('/ingresar') || path.startsWith('/login')) return { view: role === 'reader' ? 'reader' : 'public', authRoute: 'login' };
+  return { view: role === 'reader' ? 'reader' : 'public', authRoute: null };
 }
 
 function Header({
@@ -2443,22 +2453,29 @@ function Footer() {
 }
 
 export default function App() {
-  const [view, setView] = useState<AppView>('public');
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const initialRoute = routeFromPath(window.location.pathname, '');
+  const [view, setView] = useState<AppView>(initialRoute.view);
+  const [authRoute, setAuthRoute] = useState<AuthRoute>(initialRoute.authRoute);
   const [accountRole, setAccountRole] = useState('');
   const [accountApproved, setAccountApproved] = useState(true);
   const [catalogRevision, setCatalogRevision] = useState(0);
 
-  function navigateToView(nextView: AppView, replace = false) {
-    const targetPath = pathForView(nextView);
+  function syncRoute(nextView: AppView, nextAuthRoute: AuthRoute, mode: 'push' | 'replace' = 'push') {
+    const targetPath = pathForView(nextView, nextAuthRoute);
     if (window.location.pathname !== targetPath) {
-      if (replace) {
-        window.history.replaceState({ view: nextView }, '', targetPath);
+      const state = { view: nextView, authRoute: nextAuthRoute };
+      if (mode === 'replace') {
+        window.history.replaceState(state, '', targetPath);
       } else {
-        window.history.pushState({ view: nextView }, '', targetPath);
+        window.history.pushState(state, '', targetPath);
       }
     }
     setView(nextView);
+    setAuthRoute(nextAuthRoute);
+  }
+
+  function navigateToView(nextView: AppView, replace = false) {
+    syncRoute(nextView, null, replace ? 'replace' : 'push');
   }
 
   function navigateToCatalog() {
@@ -2476,16 +2493,28 @@ export default function App() {
     }
   }
 
+  function openAuth(mode: 'login' | 'register') {
+    syncRoute('public', mode, 'push');
+  }
+
+  function closeAuth() {
+    // Si el usuario abrió /ingresar o /registro directamente, volver a /buscar.
+    if (window.location.pathname.startsWith('/ingresar') || window.location.pathname.startsWith('/registro') || window.location.pathname.startsWith('/login')) {
+      syncRoute('public', null, 'replace');
+      return;
+    }
+    setAuthRoute(null);
+  }
+
   function handleLoginSuccess(userData: { email: string; role: string; approved: boolean }) {
-    setIsLoginOpen(false);
     setAccountRole(userData.role);
     setAccountApproved(userData.approved);
     if (userData.role === 'admin') {
-      navigateToView('admin');
+      syncRoute('admin', null, 'replace');
     } else if (userData.role === 'institutional') {
-      navigateToView('student');
+      syncRoute('student', null, 'replace');
     } else {
-      navigateToView('reader');
+      syncRoute('reader', null, 'replace');
     }
   }
 
@@ -2494,42 +2523,55 @@ export default function App() {
     localStorage.removeItem('userSession');
     setAccountRole('');
     setAccountApproved(true);
-    navigateToView('public');
+    syncRoute('public', null, 'replace');
   }
 
   useEffect(() => {
     const token = localStorage.getItem('auth_token');
+    const initial = routeFromPath(window.location.pathname, '');
+
+    // Normaliza /login -> /ingresar y / -> /buscar sin romper "atrás".
+    const normalizedPath = pathForView(initial.view, initial.authRoute);
+    if (window.location.pathname !== normalizedPath) {
+      window.history.replaceState({ view: initial.view, authRoute: initial.authRoute }, '', normalizedPath);
+    }
+
     if (token) {
       request<{ user: { email: string; role: string; approved: boolean } }>('/user')
         .then((data) => {
           const role = data.user.role;
           setAccountRole(role);
           setAccountApproved(Boolean(data.user.approved));
-          const currentPath = window.location.pathname;
-          const nextView =
-            currentPath === '/' || currentPath === ''
-              ? role === 'admin'
-                ? 'admin'
-                : role === 'institutional'
-                  ? 'student'
-                  : 'reader'
-              : viewFromPath(currentPath, role);
-          navigateToView(nextView, true);
+          const resolved = routeFromPath(window.location.pathname, role);
+          // Si va a /buscar o / sin sesión previa resuelta, mandar a su panel.
+          if (window.location.pathname === '/' || window.location.pathname === '' || window.location.pathname === '/buscar') {
+            const homeView: AppView = role === 'admin' ? 'admin' : role === 'institutional' ? 'student' : 'reader';
+            syncRoute(homeView, null, 'replace');
+            return;
+          }
+          // No mantener /ingresar o /registro cuando ya hay sesión.
+          if (resolved.authRoute) {
+            const homeView: AppView = role === 'admin' ? 'admin' : role === 'institutional' ? 'student' : 'reader';
+            syncRoute(homeView, null, 'replace');
+            return;
+          }
+          syncRoute(resolved.view, null, 'replace');
         })
         .catch(() => {
           localStorage.removeItem('auth_token');
           setAccountRole('');
           setAccountApproved(true);
-          navigateToView('public', true);
+          const resolved = routeFromPath(window.location.pathname, '');
+          syncRoute(resolved.view, resolved.authRoute, 'replace');
         });
-    } else if (window.location.pathname !== '/') {
-      window.history.replaceState({ view: 'public' }, '', '/');
     }
   }, []);
 
   useEffect(() => {
     const handlePopState = () => {
-      setView(viewFromPath(window.location.pathname, accountRole));
+      const resolved = routeFromPath(window.location.pathname, accountRole);
+      setView(resolved.view);
+      setAuthRoute(resolved.authRoute);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -2543,7 +2585,7 @@ export default function App() {
         activeView={view}
         onNavigateToCatalog={navigateToCatalog}
         onNavigateToPanel={navigateToPanel}
-        onOpenLogin={() => setIsLoginOpen(true)}
+        onOpenLogin={() => openAuth('login')}
         onLogout={handleLogout}
       />
 
@@ -2551,7 +2593,7 @@ export default function App() {
         {(view === 'public' || view === 'reader' || view === 'catalog') && (
           <PublicView
             key={catalogRevision}
-            onOpenLogin={() => setIsLoginOpen(true)}
+            onOpenLogin={() => openAuth('login')}
             isAuthenticated={Boolean(accountRole)}
           />
         )}
@@ -2561,9 +2603,10 @@ export default function App() {
 
       <Footer />
 
-      {isLoginOpen && (
+      {authRoute && (
         <AuthModal
-          onClose={() => setIsLoginOpen(false)}
+          initialMode={authRoute}
+          onClose={closeAuth}
           onLoginSuccess={handleLoginSuccess}
           onSuccess={handleLoginSuccess}
         />

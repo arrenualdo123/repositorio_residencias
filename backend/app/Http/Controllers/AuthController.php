@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -20,7 +21,7 @@ class AuthController extends Controller
         $fields = $request->validate([
             'name'     => 'required|string',
             'email'    => 'required|string|email|unique:users,email',
-            'password' => 'required|string|confirmed',
+            'password' => ['required', 'string', 'confirmed', Password::min(8)],
             'career_code' => [
                 Rule::requiredIf($isInstitutional),
                 'nullable',
