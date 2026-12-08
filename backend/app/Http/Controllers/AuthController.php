@@ -37,16 +37,21 @@ class AuthController extends Controller
             'password' => Hash::make($fields['password']),
             'role'     => $role,
             'career_code' => $isInstitutional ? $fields['career_code'] : null,
+            'approved_at' => $isInstitutional ? null : now(),
         ]);
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
+            'message' => $isInstitutional
+                ? 'Registro recibido. Tu cuenta está pendiente de validación por un administrador.'
+                : 'Cuenta creada correctamente.',
             'user'  => [
                 'name'  => $user->name,
                 'email' => $user->email,
                 'role'  => $user->role,
                 'career_code' => $user->career_code,
+                'approved' => $user->isApproved(),
             ],
             'token' => $token,
         ], 201);
@@ -75,6 +80,7 @@ class AuthController extends Controller
                 'email' => $user->email,
                 'role'  => $user->role,
                 'career_code' => $user->career_code,
+                'approved' => $user->isApproved(),
             ],
             'token' => $token,
         ]);
@@ -97,6 +103,7 @@ class AuthController extends Controller
                 'email' => $request->user()->email,
                 'role'  => $request->user()->role,
                 'career_code' => $request->user()->career_code,
+                'approved' => $request->user()->isApproved(),
             ]
         ]);
     }

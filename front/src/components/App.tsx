@@ -134,6 +134,14 @@ type AdminDocument = {
   file_url: string;
 };
 
+type PendingUser = {
+  id: number;
+  name: string;
+  email: string;
+  career_code: string | null;
+  created_at: string | null;
+};
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -830,7 +838,7 @@ function PublicView({
   );
 }
 
-function StudentView() {
+function StudentView({ approved }: { approved: boolean }) {
   const [expedients, setExpedients] = useState<ResidenceExpedient[]>([]);
   const [legacyDocuments, setLegacyDocuments] = useState<StudentDocument[]>([]);
   const [careers, setCareers] = useState<Record<string, string>>({
@@ -842,7 +850,7 @@ function StudentView() {
   });
   const [profileCareerCode, setProfileCareerCode] = useState('');
   const [periods, setPeriods] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(approved);
   const [periodName, setPeriodName] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [selectedExpedientId, setSelectedExpedientId] = useState<number | null>(null);
@@ -871,19 +879,53 @@ function StudentView() {
           : data.expedients[0]?.id ?? null,
       );
       setError('');
-    } catch {
-      setError('No se pudo cargar tu expediente. Inicia sesión nuevamente.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo cargar tu expediente. Inicia sesión nuevamente.');
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    queueMicrotask(() => { void refreshExpedients(); });
-  }, []);
+    if (!approved) return;
+    queueMicrotask(() => {
+      setLoading(true);
+      void refreshExpedients();
+    });
+  }, [approved]);
 
   if (loading) {
     return <p className="p-8">Cargando expediente...</p>;
+  }
+
+  if (!approved) {
+    return (
+      <main className="mx-auto max-w-[760px] px-6 py-10">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-6 w-6 text-amber-600" />
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Cuenta en revisión</h1>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                Tu registro fue recibido, pero tu cuenta institucional todavía está pendiente de validación por un administrador.
+                El administrador revisará tu correo con la lista de alumnos.
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-slate-700">
+                Cuando tu cuenta sea aprobada podrás entrar a <strong>Mi Expediente</strong>, crear tu expediente por periodo y subir tus documentos.
+                Por ahora este apartado permanece bloqueado para evitar registros falsos.
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-4 rounded-lg bg-[var(--brand-red-100)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-red-80)]"
+              >
+                Verificar de nuevo
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   async function createExpedient(event: FormEvent<HTMLFormElement>) {
@@ -1253,7 +1295,7 @@ function DocumentRow({
 }
 
 function AdminView() {
-  const [activeTab, setActiveTab] = useState<'expedients' | 'catalog' | 'manual' | 'recent'>('expedients');
+  const [activeTab, setActiveTab] = useState<'expedients' | 'catalog' | 'manual' | 'recent' | 'users'>('expedients');
   const [summary, setSummary] = useState<AdminSummary | null>(null);
   const [recentDocuments, setRecentDocuments] = useState<AdminDocument[]>([]);
   const [error, setError] = useState('');
@@ -1296,6 +1338,11 @@ function AdminView() {
   // Manual Publish Form State
   const [manualPublishing, setManualPublishing] = useState(false);
   const [manualPublishMessage, setManualPublishMessage] = useState('');
+
+  // Pending users
+  const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersMessage, setUsersMessage] = useState('');
 
   async function loadSummaryAndRecent() {
     try {
@@ -1377,11 +1424,47 @@ function AdminView() {
     }
   }
 
+  async function fetchPendingUsers() {
+    setUsersLoading(true);
+    setUsersMessage('');
+    try {
+      const data = await request<{ users: PendingUser[] }>('/admin/users/pending');
+      setPendingUsers(data.users);
+    } catch (err: unknown) {
+      setUsersMessage(err instanceof Error ? err.message : 'No se pudo cargar la lista de usuarios pendientes.');
+    } finally {
+      setUsersLoading(false);
+    }
+  }
+
+  async function handleApproveUser(id: number) {
+    try {
+      await request(`/admin/users/${id}/approve`, { method: 'PATCH' });
+      setUsersMessage('Cuenta aprobada. El alumno ya puede crear su expediente.');
+      await fetchPendingUsers();
+      await loadSummaryAndRecent();
+    } catch (err: unknown) {
+      setUsersMessage(err instanceof Error ? err.message : 'No se pudo aprobar la cuenta.');
+    }
+  }
+
+  async function handleRejectUser(id: number) {
+    if (!window.confirm('¿Rechazar y eliminar esta solicitud de cuenta?')) return;
+    try {
+      await request(`/admin/users/${id}`, { method: 'DELETE' });
+      setUsersMessage('Solicitud rechazada y cuenta eliminada.');
+      await fetchPendingUsers();
+    } catch (err: unknown) {
+      setUsersMessage(err instanceof Error ? err.message : 'No se pudo rechazar la cuenta.');
+    }
+  }
+
   useEffect(() => {
     queueMicrotask(() => {
       void loadSummaryAndRecent();
       void fetchExpedients();
       void fetchCatalogEntries();
+      void fetchPendingUsers();
     });
   }, []);
 
@@ -1554,6 +1637,19 @@ function AdminView() {
         >
           <Clock className="h-4 w-4" />
           Auditoría de Documentos
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setActiveTab('users'); void fetchPendingUsers(); }}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+            activeTab === 'users'
+              ? 'border-[var(--brand-red-100)] text-[var(--brand-red-100)]'
+              : 'border-transparent text-[var(--palette-a-80)] hover:text-[var(--palette-a)]'
+          }`}
+        >
+          <AlertCircle className="h-4 w-4" />
+          Usuarios pendientes ({pendingUsers.length})
         </button>
       </div>
 
@@ -2219,6 +2315,77 @@ function AdminView() {
           </table>
         </div>
       )}
+
+      {/* PESTAÑA 5: USUARIOS INSTITUCIONALES PENDIENTES */}
+      {activeTab === 'users' && (
+        <div className="mt-6">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <p>
+                Estas cuentas se registraron con correo institucional y aún no pueden crear expediente ni subir documentos.
+                Verifica cada correo contra la lista oficial de alumnos antes de aprobarla.
+              </p>
+            </div>
+          </div>
+
+          {usersMessage && (
+            <p role="status" className="mt-4 rounded bg-white p-3 text-sm font-semibold text-[var(--palette-a)]">
+              {usersMessage}
+            </p>
+          )}
+
+          {usersLoading ? (
+            <p className="mt-6 text-sm text-[var(--palette-a-80)]">Cargando solicitudes...</p>
+          ) : pendingUsers.length === 0 ? (
+            <p className="mt-6 rounded-lg border border-[var(--palette-f-60)] bg-white p-6 text-center text-sm text-[var(--palette-a-80)]">
+              No hay cuentas pendientes de validación.
+            </p>
+          ) : (
+            <div className="mt-4 overflow-x-auto rounded-lg border border-[var(--palette-f-60)] bg-white shadow-xs">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead className="bg-[var(--palette-f-20)] text-left text-xs uppercase text-[var(--palette-a-80)]">
+                  <tr>
+                    <th className="px-4 py-3">Alumno</th>
+                    <th className="px-4 py-3">Correo institucional</th>
+                    <th className="px-4 py-3">Carrera</th>
+                    <th className="px-4 py-3">Registro</th>
+                    <th className="px-4 py-3">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--palette-f-60)]">
+                  {pendingUsers.map((user) => (
+                    <tr key={user.id}>
+                      <td className="px-4 py-3 font-medium">{user.name}</td>
+                      <td className="px-4 py-3 text-[var(--palette-a-80)]">{user.email}</td>
+                      <td className="px-4 py-3">{careers[user.career_code ?? ''] ?? user.career_code ?? '—'}</td>
+                      <td className="px-4 py-3 text-[var(--palette-a-80)]">{user.created_at ?? '—'}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleApproveUser(user.id)}
+                            className="flex items-center gap-1 rounded bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                          >
+                            <CheckCircle2 className="h-4 w-4" /> Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRejectUser(user.id)}
+                            className="flex items-center gap-1 rounded border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" /> Rechazar
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </main>
   );
 }
@@ -2279,6 +2446,7 @@ export default function App() {
   const [view, setView] = useState<AppView>('public');
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [accountRole, setAccountRole] = useState('');
+  const [accountApproved, setAccountApproved] = useState(true);
   const [catalogRevision, setCatalogRevision] = useState(0);
 
   function navigateToView(nextView: AppView, replace = false) {
@@ -2308,9 +2476,10 @@ export default function App() {
     }
   }
 
-  function handleLoginSuccess(userData: { email: string; role: string }) {
+  function handleLoginSuccess(userData: { email: string; role: string; approved: boolean }) {
     setIsLoginOpen(false);
     setAccountRole(userData.role);
+    setAccountApproved(userData.approved);
     if (userData.role === 'admin') {
       navigateToView('admin');
     } else if (userData.role === 'institutional') {
@@ -2324,16 +2493,18 @@ export default function App() {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('userSession');
     setAccountRole('');
+    setAccountApproved(true);
     navigateToView('public');
   }
 
   useEffect(() => {
     const token = localStorage.getItem('auth_token');
     if (token) {
-      request<{ user: { email: string; role: string } }>('/user')
+      request<{ user: { email: string; role: string; approved: boolean } }>('/user')
         .then((data) => {
           const role = data.user.role;
           setAccountRole(role);
+          setAccountApproved(Boolean(data.user.approved));
           const currentPath = window.location.pathname;
           const nextView =
             currentPath === '/' || currentPath === ''
@@ -2348,6 +2519,7 @@ export default function App() {
         .catch(() => {
           localStorage.removeItem('auth_token');
           setAccountRole('');
+          setAccountApproved(true);
           navigateToView('public', true);
         });
     } else if (window.location.pathname !== '/') {
@@ -2383,7 +2555,7 @@ export default function App() {
             isAuthenticated={Boolean(accountRole)}
           />
         )}
-        {view === 'student' && <StudentView />}
+        {view === 'student' && <StudentView approved={accountApproved} />}
         {view === 'admin' && <AdminView />}
       </div>
 

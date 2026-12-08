@@ -10,8 +10,15 @@ use Illuminate\Validation\ValidationException;
 
 class StudentDocumentController extends Controller
 {
+    private function ensureApprovedInstitutional(Request $request): void
+    {
+        abort_unless($request->user()->role === 'institutional', 403);
+        abort_unless($request->user()->isApproved(), 403, 'Tu cuenta está pendiente de validación por un administrador. Cuando sea aprobada podrás subir documentos.');
+    }
+
     public function index(Request $request)
     {
+        abort_unless($request->user()->role === 'institutional', 403);
         $documents = $request->user()->documents()
             ->latest()
             ->get()
@@ -22,7 +29,7 @@ class StudentDocumentController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless($request->user()->role === 'institutional', 403);
+        $this->ensureApprovedInstitutional($request);
 
         $fields = $request->validate([
             'title' => ['required', 'string', 'max:150'],
@@ -52,7 +59,7 @@ class StudentDocumentController extends Controller
 
     public function storeForRequirement(Request $request, ResidenceExpedient $expedient)
     {
-        abort_unless($request->user()->role === 'institutional', 403);
+        $this->ensureApprovedInstitutional($request);
         abort_unless($request->user()->id === $expedient->user_id, 404);
 
         $fields = $request->validate([

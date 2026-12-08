@@ -177,7 +177,7 @@ Centraliza tres catálogos consumidos por backend y frontend:
 
 | Modelo | Tabla | Relaciones | Comportamiento especial (`booted` / `casts`) |
 | :--- | :--- | :--- | :--- |
-| `User` | `users` | `hasMany(StudentDocument)`, `hasMany(ResidenceExpedient)` | Usa `HasApiTokens` (Sanctum). `password` con cast `'hashed'` (Bcrypt). Oculta `password` y `remember_token`. |
+| `User` | `users` | `hasMany(StudentDocument)`, `hasMany(ResidenceExpedient)` | Usa `HasApiTokens` (Sanctum). `password` con cast `'hashed'` (Bcrypt). `approved_at` (`datetime`, nullable) controla la validación de cuentas institucionales; `isApproved()` devuelve `true` cuando no es `null`. Oculta `password` y `remember_token`. |
 | `ResidenceExpedient` | `residence_expedients` | `belongsTo(User)`, `hasMany(StudentDocument, 'expedient_id')` | Llave única `UNIQUE(user_id, career_code, period)`. |
 | `StudentDocument` | `student_documents` | `belongsTo(User)`, `belongsTo(ResidenceExpedient, 'expedient_id')` | En `creating`: autogenera `identifier` (`Str::uuid()`). Llave única `UNIQUE(expedient_id, requirement_code)`. |
 | `RepositoryEntry` | `repository_entries` | Entidad autónoma (sin llaves foráneas para preservar acervo histórico) | `published` cast a `boolean`. En `creating`: autogenera `identifier` (`UUID`). En `saving`: normaliza `search_title`, `search_summary` y `search_text` con `Str::lower(Str::ascii(...))`. |
@@ -188,6 +188,7 @@ Las migraciones en `backend/database/migrations/` construyen las 4 tablas de dom
 - `2026_10_21_090000` y `2026_11_09_000002`: migran claves obsoletas (`ISIC` → `ISC`, `IADM` → `LA`, `COPU` → `LCP`) y nombres de carreras en `repository_entries`.
 - `2026_10_26_151202`: agrega la columna `feedback` (`text`, nullable) a `student_documents`.
 - `2026_11_08_000001`: agrega `file_path`, `file_name` y `file_size` a `repository_entries`.
+- `2026_12_07_142040`: agrega `approved_at` (`timestamp`, nullable) a `users` y marca como aprobadas (`approved_at = now()`) las cuentas existentes, para no bloquear usuarios previos. Las nuevas cuentas institucionales quedan pendientes hasta que un administrador las valide.
 
 ### 5.4. Almacenamiento de archivos (`config/filesystems.php`)
 El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app/private`:
@@ -199,19 +200,20 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 ## 6. Seguridad, RBAC y Especificación de la API REST
 
 ### 6.1. Autenticación y Control de Acceso Basado en Roles (RBAC)
-1. **Registro (`AuthController::register`):** El rol **no** se toma del cuerpo enviado por el cliente. Si el correo termina en `@lahuerta.tecmm.edu.mx` (sin distinguir mayúsculas), se asigna `role = 'institutional'` y se exige `career_code` válido de `config('residence.careers')`. Cualquier otro dominio recibe `role = 'reader'`. No existe verificación por correo/SMTP (fuera del alcance); la validez institucional se controla por el dominio y por la revisión administrativa operativa.
-2. **Inicio de sesión (`AuthController::login`):** Valida el hash con `Hash::check` y emite un token Sanctum (`$user->createToken('auth_token')->plainTextToken`).
-3. **Límite de intentos (rate limiting):** Las rutas `POST /api/register` y `POST /api/login` aplican `throttle:6,1` (máximo 6 intentos por minuto por IP) para mitigar fuerza bruta y abuso de registro.
-4. **Expiración de tokens:** Sanctum expira tokens según `config/sanctum.php` (`expiration`), configurado como `(int) env('SANCTUM_TOKEN_EXPIRATION', 1440)` minutos (24 horas por defecto). Al expirar, las peticiones protegidas responden `401` y el cliente debe iniciar sesión nuevamente.
-5. **Sesión en el frontend:** El token se guarda en `localStorage` (`auth_token`) y se envía como `Authorization: Bearer <token>`. Al cerrar sesión se revoca el token actual en backend (`POST /api/logout`) y el frontend limpia la sesión local.
-6. **Autorización por controlador:** Las rutas privadas se protegen con `middleware('auth:sanctum')`. Dentro de cada método se verifica el rol mediante `abort_unless($request->user()->role === '...', 403)` y la propiedad de recursos (`abort_unless($request->user()->id === $expedient->user_id, 404)`).
+1. **Registro (`AuthController::register`):** El rol **no** se toma del cuerpo enviado por el cliente. Si el correo termina en `@lahuerta.tecmm.edu.mx` (sin distinguir mayúsculas), se asigna `role = 'institutional'` y se exige `career_code` válido de `config('residence.careers')`. Cualquier otro dominio recibe `role = 'reader'` y se aprueba automáticamente (`approved_at = now()`). Las cuentas institucionales se crean **pendientes** (`approved_at = null`) y reciben token, pero no pueden crear expediente ni subir documentos hasta que un administrador las apruebe. No existe verificación por correo/SMTP (fuera del alcance); la validez se controla por dominio y por revisión administrativa.
+2. **Validación manual de cuentas institucionales:** El administrador consulta la cola de pendientes en el panel (`GET /api/admin/users/pending`), verifica el correo contra la lista oficial de alumnos y aprueba (`PATCH /api/admin/users/{user}/approve`) o rechaza/elimina (`DELETE /api/admin/users/{user}`). Sin SMTP, la “notificación” es interna: el panel muestra el contador de pendientes y el alumno ve en pantalla el estado “cuenta en revisión” al intentar usar **Mi Expediente**.
+3. **Inicio de sesión (`AuthController::login`):** Valida el hash con `Hash::check` y emite un token Sanctum (`$user->createToken('auth_token')->plainTextToken`). El perfil devuelve `approved` para que el frontend pueda mostrar el estado de validación.
+4. **Límite de intentos (rate limiting):** Las rutas `POST /api/register` y `POST /api/login` aplican `throttle:6,1` (máximo 6 intentos por minuto por IP) para mitigar fuerza bruta y abuso de registro.
+5. **Expiración de tokens:** Sanctum expira tokens según `config/sanctum.php` (`expiration`), configurado como `(int) env('SANCTUM_TOKEN_EXPIRATION', 1440)` minutos (24 horas por defecto). Al expirar, las peticiones protegidas responden `401` y el cliente debe iniciar sesión nuevamente.
+6. **Sesión en el frontend:** El token se guarda en `localStorage` (`auth_token`) y se envía como `Authorization: Bearer <token>`. Al cerrar sesión se revoca el token actual en backend (`POST /api/logout`) y el frontend limpia la sesión local.
+7. **Autorización por controlador:** Las rutas privadas se protegen con `middleware('auth:sanctum')`. Dentro de cada método se verifica el rol mediante `abort_unless($request->user()->role === '...', 403)`, la aprobación institucional (`ensureApprovedInstitutional`) y la propiedad de recursos (`abort_unless($request->user()->id === $expedient->user_id, 404)`). Las acciones de expediente responden `403` mientras la cuenta institucional esté pendiente.
 
 ### 6.2. Catálogo de Endpoints (`backend/routes/api.php`)
 
 #### Rutas Públicas
 | Método | Ruta | Controlador@Método | Descripción / Parámetros |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/register` | `AuthController@register` | Registro (`name`, `email`, `password`, `password_confirmation`, `career_code` si es institucional). Protegida con `throttle:6,1`. |
+| `POST` | `/api/register` | `AuthController@register` | Registro (`name`, `email`, `password`, `password_confirmation`, `career_code` si es institucional). Las cuentas institucionales quedan pendientes (`approved: false`); las externas se aprueban automáticamente. Protegida con `throttle:6,1`. |
 | `POST` | `/api/login` | `AuthController@login` | Autenticación (`email`, `password`). Devuelve `{ user, token }`. Protegida con `throttle:6,1`. |
 | `GET` | `/api/careers` | Closure (`routes/api.php`) | Devuelve `{ careers }` desde `config('residence.careers')`. |
 | `GET` | `/api/repository/search` | `RepositorySearchController@index` | Búsqueda pública paginada (15/pág.) con `published=true` y `type='Residencia'`. Filtros: `q`, `title`, `summary`, `career` (tolera mayúsculas, sin acentos y siglas `ISC`–`LCP`), `year_from`, `year_to`. |
@@ -241,6 +243,9 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
 | `POST` | `/api/admin/repository/entries` | `AdminRepositoryEntryController@store` | Alta manual de ficha histórica (`title`, `type='Residencia'`, `author`, `career` —normalizada al catálogo oficial—, `institution`, `year`, `description`, `file` `.pdf`/`.docx` hasta 30 MB). |
 | `PATCH` | `/api/admin/repository/entries/{entry}/toggle` | `AdminRepositoryEntryController@togglePublish` | Alterna la visibilidad pública (`published` true/false). |
 | `DELETE` | `/api/admin/repository/entries/{entry}` | `AdminRepositoryEntryController@destroy` | Elimina la ficha y su archivo físico en `public-repository/`. |
+| `GET` | `/api/admin/users/pending` | `AdminUserController@index` | Lista las cuentas institucionales con `approved_at = null` (nombre, correo, carrera y fecha de registro). |
+| `PATCH` | `/api/admin/users/{user}/approve` | `AdminUserController@approve` | Aprueba una cuenta institucional pendiente (`approved_at = now()`); desde ese momento puede crear expediente y subir documentos. |
+| `DELETE` | `/api/admin/users/{user}` | `AdminUserController@destroy` | Rechaza y elimina una solicitud pendiente (útil para correos falsos o no listados). |
 
 ---
 
@@ -255,8 +260,8 @@ El disco predeterminado es `'local'`, cuya raíz física es `backend/storage/app
   - `resolveApiFileUrl(url)` y `downloadPrivateFile(url, filename, mode)`: resuelven rutas `/api/...` respecto a `VITE_API_URL` (compatible con túneles y local), descargan archivos protegidos con Bearer Token en un `Blob` y abren PDFs en pestaña nueva cuando `mode = 'preview'` (`Ver` / `Ver Archivo`) o descargan cuando `mode = 'download'`.
   - `PublicView`: buscador multifactorial, filtros por carrera y rango de años, paginación, tarjetas de resultados con botones **`Descargar PDF`** y **`Ver en línea`** (`?preview=1`; la vista en línea solo aplica a PDF).
   - `DublinCoreModal`: despliega los 11 metadatos Dublin Core (`dc:*`) y genera la referencia en formato APA 7.ª edición con copiado al portapapeles (`navigator.clipboard.writeText`).
-  - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 13 requisitos con visualización de `status`, `feedback` y mensajes de error del servidor.
-  - `AdminView`: pestañas de **Expedientes por Periodo**, **Catálogo Publicado**, **Publicar Residencia** (alta directa con selector `<select>` de las 5 carreras oficiales) y **Auditoría de Documentos**, junto con métricas en tiempo real (`Summary`).
+  - `StudentView` y `RequirementRow`: configuración inicial de carrera (si aplica), apertura de expediente y gestión individual de carga/reemplazo de los 13 requisitos con visualización de `status`, `feedback` y mensajes de error del servidor. Si la cuenta institucional está pendiente (`approved = false`), muestra una tarjeta **“Cuenta en revisión”** y bloquea la creación/carga hasta la aprobación administrativa.
+  - `AdminView`: pestañas de **Expedientes por Periodo**, **Catálogo Publicado**, **Publicar Residencia** (alta directa con selector `<select>` de las 5 carreras oficiales), **Auditoría de Documentos** y **Usuarios pendientes (N)** (cola de cuentas institucionales con acciones **Aprobar** / **Rechazar**), junto con métricas en tiempo real (`Summary`).
 - **`front/src/components/AuthModal.tsx`:** Maneja el modal deslizante de login y registro, consultando `/api/careers` al montarse y validando en cliente el dominio institucional `@lahuerta.tecmm.edu.mx` para el perfil estudiante.
 
 ### 7.2. Sistema de diseño (`front/src/Index.css`)
@@ -277,6 +282,7 @@ php artisan test
 Cobertura implementada:
 - `tests/Feature/AdminExpedientTest.php` (4 pruebas): listado y filtrado por carrera/año, bloqueo `403` a no administradores, dictamen con `Rechazado` + `feedback`, y publicación en catálogo de un informe técnico `Aprobado`.
 - `tests/Feature/RepositoryAndDocumentsTest.php` (5 pruebas): búsqueda pública insensible a acentos filtrando solo `type='Residencia'` y `published=true`, carga privada y bloqueo `404` entre alumnos, bloqueo `403` a rol `reader`, creación de expediente con 13 requisitos usando la carrera del perfil, y asignación forzada de rol `institutional` con catálogo oficial vigente en `/api/register` y `/api/careers`.
+- `tests/Feature/UserApprovalTest.php` (4 pruebas): registro institucional pendiente que no puede crear expediente hasta ser aprobado, aprobación por administrador que habilita el expediente, registro externo auto-aprobado, bloqueo `403` a no administradores en la cola de pendientes y eliminación de solicitudes rechazadas.
 - `tests/Unit/ExampleTest.php` y `tests/Feature/ExampleTest.php` (2 pruebas base del framework).
 
 ### 8.2. Frontend (`TypeScript` y `ESLint`)

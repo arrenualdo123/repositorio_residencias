@@ -7,9 +7,15 @@ use Illuminate\Http\Request;
 
 class StudentExpedientController extends Controller
 {
-    public function index(Request $request)
+    private function ensureApprovedInstitutional(Request $request): void
     {
         abort_unless($request->user()->role === 'institutional', 403);
+        abort_unless($request->user()->isApproved(), 403, 'Tu cuenta está pendiente de validación por un administrador. Cuando sea aprobada podrás crear tu expediente y subir documentos.');
+    }
+
+    public function index(Request $request)
+    {
+        $this->ensureApprovedInstitutional($request);
 
         return response()->json([
             'expedients' => $request->user()->residenceExpedients()
@@ -41,7 +47,7 @@ class StudentExpedientController extends Controller
 
     public function storeCareer(Request $request)
     {
-        abort_unless($request->user()->role === 'institutional', 403);
+        $this->ensureApprovedInstitutional($request);
 
         if ($request->user()->career_code) {
             abort(409, 'La carrera ya está configurada en el perfil.');
@@ -61,7 +67,7 @@ class StudentExpedientController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless($request->user()->role === 'institutional', 403);
+        $this->ensureApprovedInstitutional($request);
 
         if (!$request->user()->career_code) {
             abort(422, 'Configura la carrera de tu perfil antes de crear el expediente.');

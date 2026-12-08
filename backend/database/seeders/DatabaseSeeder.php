@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('Admin2026*'),
                 'role' => 'admin',
                 'career_code' => 'ISC',
+                'approved_at' => now(),
             ]
         );
 

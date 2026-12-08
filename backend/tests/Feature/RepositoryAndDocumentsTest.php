@@ -119,7 +119,9 @@ class RepositoryAndDocumentsTest extends TestCase
             'role' => 'admin',
         ])->assertCreated()
             ->assertJsonPath('user.role', 'institutional')
-            ->assertJsonPath('user.career_code', 'ISC');
+            ->assertJsonPath('user.career_code', 'ISC')
+            ->assertJsonPath('user.approved', false)
+            ->assertJsonPath('message', 'Registro recibido. Tu cuenta está pendiente de validación por un administrador.');
 
         $this->getJson('/api/careers')
             ->assertOk()

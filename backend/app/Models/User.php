@@ -27,6 +27,7 @@ class User extends Authenticatable
         'password',
         'role',
         'career_code',
+        'approved_at',
     ];
 
     /**
@@ -48,8 +49,14 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'approved_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approved_at !== null;
     }
 
     public function documents(): HasMany

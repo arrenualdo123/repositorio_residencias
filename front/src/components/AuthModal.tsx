@@ -4,8 +4,8 @@ import './AuthModal.css';
 interface AuthModalProps {
   initialMode?: 'login' | 'register';
   onClose?: () => void;
-  onLoginSuccess?: (userData: { email: string; role: string }) => void;
-  onSuccess?: (userData: { email: string; role: string }) => void;
+  onLoginSuccess?: (userData: { email: string; role: string; approved: boolean }) => void;
+  onSuccess?: (userData: { email: string; role: string; approved: boolean }) => void;
 }
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api';
@@ -38,6 +38,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regState, setRegState] = useState<'idle' | 'loading' | 'success'>('idle');
   const [regShake, setRegShake] = useState(false);
   const [regError, setRegError] = useState('');
+  const [regNotice, setRegNotice] = useState('');
 
   useEffect(() => {
     fetch(`${API_URL}/careers`, { headers: { Accept: 'application/json' } })
@@ -111,7 +112,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       setLoginState('success');
       setTimeout(() => {
-        const userData = { email: data.user.email, role: data.user.role };
+        const userData = { email: data.user.email, role: data.user.role, approved: Boolean(data.user.approved) };
         onLoginSuccess?.(userData);
         onSuccess?.(userData);
         onClose?.();
@@ -130,6 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     if (regState !== 'idle') return;
     setRegError('');
+    setRegNotice('');
 
     if (!isRegEmailValid || regPass.length < 8 || !regName.trim() || (role === 'estudiante' && !regCareer)) {
       setRegShake(true);
@@ -164,9 +166,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       // Guardar Token
       localStorage.setItem('auth_token', data.token);
 
+      const userData = { email: data.user.email, role: data.user.role, approved: Boolean(data.user.approved) };
       setRegState('success');
+
+      if (data.user.role === 'institutional' && !data.user.approved) {
+        setRegNotice(data.message || 'Tu registro fue recibido. Un administrador validará tu cuenta con la lista de alumnos antes de que puedas crear tu expediente.');
+        setTimeout(() => {
+          onSuccess?.(userData);
+          onClose?.();
+        }, 2200);
+        return;
+      }
+
       setTimeout(() => {
-        const userData = { email: data.user.email, role: data.user.role };
         onSuccess?.(userData);
         onClose?.();
       }, 1000);
@@ -254,6 +266,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="sub">Solo para consulta — el registro no otorga permisos de edición.</div>
 
             {regError && <div style={{ color: 'var(--palette-d)', fontSize: '13px', marginBottom: '10px' }}>{regError}</div>}
+            {regNotice && <div style={{ color: 'var(--palette-c)', fontSize: '13px', marginBottom: '10px' }}>{regNotice}</div>}
 
             <div className="role-select">
               <div className={`role-opt ${role === 'estudiante' ? 'active' : ''}`} onClick={() => setRole('estudiante')}>

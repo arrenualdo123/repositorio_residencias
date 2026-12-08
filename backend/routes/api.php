@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AdminDocumentController;
 use App\Http\Controllers\AdminRepositoryEntryController;
 use App\Http\Controllers\AdminExpedientController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\RepositorySearchController;
 use App\Http\Controllers\StudentDocumentController;
 use App\Http\Controllers\StudentExpedientController;
@@ -42,4 +43,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/admin/repository/entries', [AdminRepositoryEntryController::class, 'store']);
     Route::delete('/admin/repository/entries/{entry}', [AdminRepositoryEntryController::class, 'destroy']);
     Route::patch('/admin/repository/entries/{entry}/toggle', [AdminRepositoryEntryController::class, 'togglePublish']);
+
+    // Validación de cuentas institucionales
+    Route::get('/admin/users/pending', [AdminUserController::class, 'index']);
+    Route::patch('/admin/users/{user}/approve', [AdminUserController::class, 'approve']);
+    Route::delete('/admin/users/{user}', [AdminUserController::class, 'destroy']);
 });
